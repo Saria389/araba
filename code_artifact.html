@@ -1,0 +1,2401 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>توصيل على الحافة — استوديو البناء</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <!-- Matter.js Physics Engine -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Cairo', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      user-select: none; -webkit-user-select: none;
+    }
+    canvas { display: block; touch-action: none; }
+    /* شريط تمرير أنيق للوحات */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+    input[type="range"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .studio-glass {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .tool-btn.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      border-color: rgba(125, 211, 252, 0.6);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+    }
+    .nav-tab.active {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #0f172a;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.38);
+    }
+    .pedal-btn:active, .pedal-btn.pressed {
+      transform: scale(0.92) translateY(2px);
+      filter: brightness(1.18);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950 text-slate-100">
+
+  <!-- ===================================================================== -->
+  <!-- شريط التنقل العلوي للاستوديو (Top Navigation Bar) -->
+  <!-- ===================================================================== -->
+  <header class="h-14 shrink-0 bg-slate-900/95 border-b border-slate-800 px-3 flex items-center justify-between gap-2 z-40 shadow-lg">
+    <!-- الشعار -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 text-lg font-black shadow-md">📦</div>
+      <div class="hidden sm:block leading-tight">
+        <div class="font-black text-sm text-white">توصيل على الحافة</div>
+        <div class="text-[11px] font-bold text-amber-400">استوديو البناء والفيزياء</div>
+      </div>
+    </div>
+
+    <!-- التبويبات الثلاثة الرئيسية -->
+    <nav class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+      <button id="tabPlay" class="nav-tab active px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition flex items-center gap-1.5">
+        <span>🎮</span><span>اللعب والاختبار</span>
+      </button>
+      <button id="tabTrack" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold text-slate-300 hover:text-white hover:bg-slate-800/70 transition flex items-center gap-1.5">
+        <span>🛣️</span><span>صانع الطرق</span>
+      </button>
+      <button id="tabCar" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold text-slate-300 hover:text-white hover:bg-slate-800/70 transition flex items-center gap-1.5">
+        <span>🔧</span><span>ورشة السيارات</span>
+      </button>
+    </nav>
+
+    <!-- أزرار الوصول السريع -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btnOpenTracksLib" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1 transition" title="المراحل الجاهزة والمحفوظة">
+        <span>🗺️</span><span class="hidden md:inline">الطرق</span>
+      </button>
+      <button id="btnOpenGarage" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold flex items-center gap-1 transition" title="مرآب السيارات">
+        <span>🚘</span><span class="hidden md:inline">المرآب</span>
+      </button>
+      <button id="btnToggleLab" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/90 hover:bg-indigo-500 border border-indigo-400/40 text-xs font-bold flex items-center gap-1 transition" title="مختبر الفيزياء">
+        <span>⚙️</span><span class="hidden lg:inline">مختبر الفيزياء</span>
+      </button>
+      <button id="btnMute" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-sm transition" title="كتم/تشغيل الصوت">🔊</button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- مساحة العمل الرئيسية (Workspaces Container) -->
+  <!-- ===================================================================== -->
+  <main class="relative flex-1 w-full overflow-hidden">
+
+    <!-- =================================================================== -->
+    <!-- 1. وضع اللعب والاختبار (PLAY MODE) -->
+    <!-- =================================================================== -->
+    <section id="viewPlay" class="absolute inset-0 w-full h-full">
+      <canvas id="playCanvas" class="w-full h-full"></canvas>
+
+      <!-- شريط معلومات اللعب (HUD) -->
+      <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-20">
+        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+          <div class="studio-glass px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold shadow-lg">
+            <span>📦 الطرود:</span>
+            <span id="hudCargoCount" class="text-amber-400 font-black">5/5</span>
+            <span id="hudCargoIcons" class="flex items-center gap-0.5 text-sm"></span>
+          </div>
+          <div class="studio-glass px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm font-bold shadow-lg">
+            <span>⚡ السرعة:</span>
+            <span id="hudSpeed" class="text-cyan-400 font-black tabular-nums w-14 text-center">0 كم/س</span>
+          </div>
+          <div id="hudNitroBox" class="studio-glass px-3 py-1.5 rounded-xl hidden items-center gap-2 text-xs font-bold shadow-lg">
+            <span>🔥 نيترو:</span>
+            <div class="w-16 h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="hudNitroFill" class="h-full bg-gradient-to-r from-orange-500 to-yellow-300 w-full transition-all duration-75"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+          <div class="studio-glass px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs font-bold shadow-lg min-w-[150px] sm:min-w-[200px]">
+            <span>🏁</span>
+            <div class="flex-1 h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div id="hudProgressFill" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 w-0 transition-all duration-75"></div>
+            </div>
+            <span id="hudProgressPct" class="tabular-nums w-8 text-left">0%</span>
+          </div>
+          <div class="studio-glass px-3 py-1.5 rounded-xl text-xs font-bold tabular-nums shadow-lg">
+            ⏱️ <span id="hudTimer">00:00</span>
+          </div>
+          <button id="btnPlayRestart" class="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-extrabold shadow-lg transition">
+            🔄 إعادة (R)
+          </button>
+        </div>
+      </div>
+
+      <!-- أزرار التحكم باللمس / الفأرة -->
+      <div class="absolute bottom-4 left-4 right-4 flex items-end justify-between pointer-events-none z-20">
+        <!-- اليمين في RTL: التسارع والرجوع والنيترو -->
+        <div class="flex items-end gap-2.5 pointer-events-auto">
+          <button id="ctrlGas" class="pedal-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-b from-emerald-500/90 to-emerald-700/95 border-2 border-emerald-300/50 flex flex-col items-center justify-center shadow-xl">
+            <span class="text-xl sm:text-2xl leading-none">🚀</span>
+            <span class="text-[11px] sm:text-xs font-black mt-0.5">تسارع</span>
+          </button>
+          <button id="ctrlBrake" class="pedal-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-b from-rose-500/90 to-rose-700/95 border-2 border-rose-300/50 flex flex-col items-center justify-center shadow-xl">
+            <span class="text-xl sm:text-2xl leading-none">🛑</span>
+            <span class="text-[11px] sm:text-xs font-black mt-0.5">رجوع</span>
+          </button>
+          <button id="ctrlNitro" class="pedal-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-amber-400/90 to-orange-600/95 border-2 border-amber-200/60 flex flex-col items-center justify-center shadow-xl text-slate-950">
+            <span class="text-lg sm:text-xl leading-none">🔥</span>
+            <span class="text-[10px] sm:text-[11px] font-black">نيترو/فرامل</span>
+          </button>
+        </div>
+
+        <!-- تلميح الكيبورد -->
+        <div class="hidden lg:block studio-glass px-4 py-1.5 rounded-full text-[11px] text-slate-300 font-semibold mb-1">
+          ⌨️ <b class="text-white">D/→</b> تسارع | <b class="text-white">A/←</b> رجوع | <b class="text-white">W/S</b> توازن | <b class="text-white">Shift/Space</b> نيترو أو فرامل يد | <b class="text-white">R</b> إعادة
+        </div>
+
+        <!-- اليسار في RTL: التوازن الجوي -->
+        <div class="flex items-end gap-2.5 pointer-events-auto">
+          <button id="ctrlTiltBack" class="pedal-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl studio-glass border-2 border-slate-500/40 flex flex-col items-center justify-center shadow-xl">
+            <span class="text-lg sm:text-xl leading-none">↺</span>
+            <span class="text-[10px] font-bold">ميل خلف</span>
+          </button>
+          <button id="ctrlTiltFwd" class="pedal-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl studio-glass border-2 border-slate-500/40 flex flex-col items-center justify-center shadow-xl">
+            <span class="text-lg sm:text-xl leading-none">↻</span>
+            <span class="text-[10px] font-bold">ميل أمام</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- نافذة الفوز أو الخسارة -->
+      <div id="playResultModal" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm z-40 items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 w-full max-w-md text-center shadow-2xl">
+          <div id="resStars" class="text-4xl mb-2 tracking-widest">⭐⭐⭐</div>
+          <h2 id="resTitle" class="text-2xl font-black mb-1">تم التوصيل بنجاح!</h2>
+          <p id="resSub" class="text-sm text-slate-400 mb-5">أداء رائع على الطريق</p>
+          <div class="grid grid-cols-2 gap-3 mb-5">
+            <div class="bg-slate-800/80 rounded-2xl p-3">
+              <div class="text-xs text-slate-400">الطرود السليمة</div>
+              <div id="resCargo" class="text-xl font-black text-amber-400">5 / 5</div>
+            </div>
+            <div class="bg-slate-800/80 rounded-2xl p-3">
+              <div class="text-xs text-slate-400">الوقت المستغرق</div>
+              <div id="resTime" class="text-xl font-black text-cyan-400 tabular-nums">00:20</div>
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button id="btnResReplay" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition">🔄 إعادة المحاولة</button>
+            <button id="btnResEditCar" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm transition">🔧 تعديل السيارة</button>
+            <button id="btnResEditTrack" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm transition">🛣️ تعديل الطريق</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 2. صانع الطرق الكامل (TRACK BUILDER) -->
+    <!-- =================================================================== -->
+    <section id="viewTrack" class="hidden absolute inset-0 w-full h-full flex">
+      <!-- لوحة الأدوات الجانبية (يمين الشاشة في RTL) -->
+      <aside class="w-56 sm:w-64 shrink-0 bg-slate-900/95 border-l border-slate-800 flex flex-col h-full z-20 overflow-y-auto p-3 gap-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+          <h3 class="font-black text-sm text-cyan-400">🛠️ أدوات بناء الطريق</h3>
+          <span class="text-[11px] text-slate-400">2D Editor</span>
+        </div>
+
+        <!-- أدوات الرسم والعقبات -->
+        <div class="grid grid-cols-2 gap-1.5" id="trackToolsGrid">
+          <button data-tool="draw" class="tool-btn active p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">✏️</span><span>رسم التضاريس</span>
+          </button>
+          <button data-tool="select" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">🖱️</span><span>تحديد / حذف</span>
+          </button>
+          <button data-tool="bridge" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">🌉</span><span>جسر متأرجح</span>
+          </button>
+          <button data-tool="seesaw" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">⚖️</span><span>ميزان فيزيائي</span>
+          </button>
+          <button data-tool="ramp" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">📐</span><span>منحدر قفز</span>
+          </button>
+          <button data-tool="boulder" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">🪨</span><span>صخرة / عائق</span>
+          </button>
+          <button data-tool="boost" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">⚡</span><span>لوح تسريع</span>
+          </button>
+          <button data-tool="mud" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">🟤</span><span>منطقة وحل</span>
+          </button>
+          <button data-tool="start" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">🚩</span><span>نقطة البداية</span>
+          </button>
+          <button data-tool="finish" class="tool-btn p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex flex-col items-center gap-1 hover:bg-slate-700 transition">
+            <span class="text-lg">🏁</span><span>خط النهاية</span>
+          </button>
+          <button data-tool="pan" class="tool-btn col-span-2 p-2 rounded-xl bg-slate-800/90 border border-slate-700 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-700 transition">
+            <span>✋</span><span>تحريك الكاميرا (أو اسحب بالزر الأيمن)</span>
+          </button>
+        </div>
+
+        <!-- خصائص العنصر المحدد -->
+        <div id="trackSelectedBox" class="hidden bg-slate-800/80 border border-cyan-500/40 rounded-xl p-2.5 space-y-2">
+          <div class="text-xs font-extrabold text-cyan-300 flex justify-between">
+            <span>العنصر المحدد</span>
+            <button id="btnDeleteSelected" class="text-rose-400 hover:text-rose-300">🗑️ حذف</button>
+          </div>
+          <div id="selectedAngleRow">
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>تدوير (Q/E)</span>
+              <span id="selectedAngleVal">0°</span>
+            </div>
+            <input type="range" id="selectedAngleSlider" min="-60" max="60" value="0" class="w-full">
+          </div>
+        </div>
+
+        <!-- مظهر البيئة (Theme) -->
+        <div class="space-y-1.5 pt-1 border-t border-slate-800">
+          <div class="text-xs font-bold text-slate-300">🎨 بيئة الطريق</div>
+          <div class="grid grid-cols-3 gap-1">
+            <button data-theme="countryside" class="theme-btn px-1.5 py-1.5 rounded-lg bg-emerald-600/30 border border-emerald-500 text-[11px] font-bold">ريف</button>
+            <button data-theme="desert" class="theme-btn px-1.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold">صحراء</button>
+            <button data-theme="night" class="theme-btn px-1.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold">جبال ليلية</button>
+          </div>
+        </div>
+
+        <!-- حفظ وتجربة -->
+        <div class="mt-auto space-y-2 pt-2 border-t border-slate-800">
+          <input id="trackNameInput" type="text" placeholder="اسم الطريق..." class="w-full px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-cyan-400" value="طريقي المخصص" />
+          <div class="flex gap-1.5">
+            <button id="btnSaveTrack" class="flex-1 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold transition">💾 حفظ</button>
+            <button id="btnClearTrack" class="px-3 py-2 rounded-xl bg-rose-900/60 hover:bg-rose-800 border border-rose-700/50 text-rose-200 text-xs font-bold transition" title="مسح الطريق">🗑️</button>
+          </div>
+          <button id="btnTestTrackNow" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-slate-950 font-black text-sm shadow-lg transition">
+            ▶ تجربة الطريق الآن
+          </button>
+        </div>
+      </aside>
+
+      <!-- منطقة الرسم التفاعلية للطريق -->
+      <div class="relative flex-1 h-full overflow-hidden">
+        <canvas id="trackCanvas" class="w-full h-full"></canvas>
+
+        <!-- شريط أدوات علوي داخل محرر الطرق -->
+        <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="flex items-center gap-1.5 pointer-events-auto">
+            <button id="btnTrackUndo" class="studio-glass px-2.5 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-800 transition" title="تراجع">↩️ تراجع</button>
+            <button id="btnTrackRedo" class="studio-glass px-2.5 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-800 transition" title="إعادة">↪️ إعادة</button>
+            <button id="btnTrackGrid" class="studio-glass px-2.5 py-1.5 rounded-xl text-xs font-bold text-cyan-300 border-cyan-500/40 transition">⊞ شبكة</button>
+            <button id="btnTrackSnap" class="studio-glass px-2.5 py-1.5 rounded-xl text-xs font-bold text-amber-300 border-amber-500/40 transition">🧲 محاذاة</button>
+          </div>
+
+          <div class="flex items-center gap-1.5 pointer-events-auto">
+            <button id="btnZoomOut" class="studio-glass w-8 h-8 rounded-xl font-black hover:bg-slate-800">−</button>
+            <span id="trackZoomLabel" class="studio-glass px-2.5 py-1 rounded-xl text-xs font-bold tabular-nums">100%</span>
+            <button id="btnZoomIn" class="studio-glass w-8 h-8 rounded-xl font-black hover:bg-slate-800">+</button>
+            <button id="btnResetCam" class="studio-glass px-2.5 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-800">🎯 وسط</button>
+          </div>
+        </div>
+
+        <!-- تلميح الأداة الحالية -->
+        <div id="trackToolHint" class="absolute bottom-3 left-1/2 -translate-x-1/2 studio-glass px-4 py-1.5 rounded-full text-xs font-semibold text-slate-200 pointer-events-none whitespace-nowrap">
+          ✏️ انقر أو اسحب على الشاشة لرسم تلال ومنحدرات الطريق
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- 3. ورشة تصنيع السيارات (CAR BUILDER) -->
+    <!-- =================================================================== -->
+    <section id="viewCar" class="hidden absolute inset-0 w-full h-full flex">
+      <!-- لوحة التحكم والقطع (يمين الشاشة في RTL) -->
+      <aside class="w-72 sm:w-80 shrink-0 bg-slate-900/95 border-l border-slate-800 flex flex-col h-full z-20">
+        <!-- تبويبات الورشة -->
+        <div class="grid grid-cols-3 gap-1 p-2 bg-slate-950/60 border-b border-slate-800">
+          <button data-cartab="parts" class="car-subtab active py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">🧱 القطع</button>
+          <button data-cartab="tuning" class="car-subtab py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold hover:text-white">🎛️ الضبط</button>
+          <button data-cartab="cargo" class="car-subtab py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold hover:text-white">📦 الحمولة</button>
+        </div>
+
+        <!-- محتوى التبويبات -->
+        <div class="flex-1 overflow-y-auto p-3 space-y-4">
+          <!-- تبويب القطع -->
+          <div id="carTabParts" class="space-y-3">
+            <div class="text-xs font-bold text-slate-400">انقر على الشبكة لوضع أو إزالة القطع:</div>
+            <div class="grid grid-cols-2 gap-1.5" id="carPartsGrid">
+              <button data-part="frame" class="tool-btn active p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-2">
+                <span class="w-4 h-4 rounded bg-orange-500 inline-block shrink-0"></span><span>هيكل عادي</span>
+              </button>
+              <button data-part="steel" class="tool-btn p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-2">
+                <span class="w-4 h-4 rounded bg-slate-400 inline-block shrink-0"></span><span>فولاذ ثقيل</span>
+              </button>
+              <button data-part="wall" class="tool-btn p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-2">
+                <span class="w-4 h-4 rounded bg-amber-700 inline-block shrink-0"></span><span>جدار صندوق</span>
+              </button>
+              <button data-part="cabin" class="tool-btn p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-2">
+                <span class="text-base leading-none">👨‍✈️</span><span>مقصورة سائق</span>
+              </button>
+              <button data-part="bumper" class="tool-btn p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-2">
+                <span class="text-base leading-none">🛡️</span><span>مصد / داعم</span>
+              </button>
+              <button data-part="nitro" class="tool-btn p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-2">
+                <span class="text-base leading-none">🔥</span><span>معزز نيترو</span>
+              </button>
+              <button data-part="wheel" class="tool-btn p-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-2">
+                <span class="text-base leading-none">🛞</span><span>عجلة</span>
+              </button>
+              <button data-part="eraser" class="tool-btn p-2 rounded-xl bg-rose-950/60 border border-rose-700/50 text-rose-200 text-xs font-bold flex items-center gap-2">
+                <span class="text-base leading-none">🧹</span><span>مسح قطعة</span>
+              </button>
+            </div>
+
+            <!-- قوالب جاهزة -->
+            <div class="pt-2 border-t border-slate-800 space-y-1.5">
+              <div class="text-xs font-extrabold text-amber-400">⚡ قوالب سيارات جاهزة</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-preset="pickup" class="preset-btn py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-right">🛻 شاحنة توصيل</button>
+                <button data-preset="monster" class="preset-btn py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-right">🚙 وحش 4x4</button>
+                <button data-preset="hauler" class="preset-btn py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-right">🚛 شاحنة 6x6</button>
+                <button data-preset="buggy" class="preset-btn py-2 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-right">🏎️ عربة سريعة</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- تبويب الضبط -->
+          <div id="carTabTuning" class="hidden space-y-3">
+            <div>
+              <div class="text-xs font-bold text-slate-300 mb-1.5">🎨 لون الهيكل</div>
+              <div class="flex flex-wrap gap-2" id="carColorSwatches">
+                <button data-color="#f97316" class="w-7 h-7 rounded-full bg-orange-500 ring-2 ring-white"></button>
+                <button data-color="#ef4444" class="w-7 h-7 rounded-full bg-red-500"></button>
+                <button data-color="#22c55e" class="w-7 h-7 rounded-full bg-green-500"></button>
+                <button data-color="#3b82f6" class="w-7 h-7 rounded-full bg-blue-500"></button>
+                <button data-color="#eab308" class="w-7 h-7 rounded-full bg-yellow-500"></button>
+                <button data-color="#a855f7" class="w-7 h-7 rounded-full bg-purple-500"></button>
+                <button data-color="#06b6d4" class="w-7 h-7 rounded-full bg-cyan-500"></button>
+                <button data-color="#f8fafc" class="w-7 h-7 rounded-full bg-slate-100"></button>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-2 border-t border-slate-800">
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-0.5"><span>حجم العجلات</span><span id="tuneWheelVal" class="text-amber-400">24</span></div>
+                <input id="tuneWheel" type="range" min="16" max="38" step="1" value="24" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-0.5"><span>قوة المحرك</span><span id="tuneEngineVal" class="text-amber-400">1.0</span></div>
+                <input id="tuneEngine" type="range" min="0.5" max="2.0" step="0.05" value="1.0" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-0.5"><span>صلابة المساعدات</span><span id="tuneSuspStiffVal" class="text-amber-400">0.22</span></div>
+                <input id="tuneSuspStiff" type="range" min="0.08" max="0.50" step="0.02" value="0.22" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-0.5"><span>ارتفاع التعليق</span><span id="tuneSuspLenVal" class="text-amber-400">26</span></div>
+                <input id="tuneSuspLen" type="range" min="16" max="42" step="1" value="26" class="w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-0.5"><span>تماسك الإطارات</span><span id="tuneFrictionVal" class="text-amber-400">1.0</span></div>
+                <input id="tuneFriction" type="range" min="0.4" max="1.4" step="0.05" value="1.0" class="w-full">
+              </div>
+            </div>
+          </div>
+
+          <!-- تبويب الحمولة -->
+          <div id="carTabCargo" class="hidden space-y-2.5">
+            <div class="text-xs text-slate-400 font-semibold">اختر الطرود التي سيتم تحميلها في صندوق سيارتك:</div>
+            <div class="bg-slate-800/80 rounded-xl p-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-2"><span class="text-xl">📦</span><div><div class="text-xs font-bold">كرتون عادي</div><div class="text-[10px] text-slate-400">متوازن وخفيف</div></div></div>
+              <div class="flex items-center gap-2">
+                <button data-cargo="cardboard" data-delta="-1" class="cargo-qty-btn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">−</button>
+                <span id="qtyCardboard" class="w-5 text-center font-black text-amber-400">3</span>
+                <button data-cargo="cardboard" data-delta="1" class="cargo-qty-btn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">+</button>
+              </div>
+            </div>
+            <div class="bg-slate-800/80 rounded-xl p-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-2"><span class="text-xl">🍷</span><div><div class="text-xs font-bold">زجاج قابل للكسر</div><div class="text-[10px] text-slate-400">يتحطم عند الصدمات القوية</div></div></div>
+              <div class="flex items-center gap-2">
+                <button data-cargo="fragile" data-delta="-1" class="cargo-qty-btn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">−</button>
+                <span id="qtyFragile" class="w-5 text-center font-black text-cyan-400">1</span>
+                <button data-cargo="fragile" data-delta="1" class="cargo-qty-btn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">+</button>
+              </div>
+            </div>
+            <div class="bg-slate-800/80 rounded-xl p-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-2"><span class="text-xl">🛢️</span><div><div class="text-xs font-bold">برميل ثقيل</div><div class="text-[10px] text-slate-400">يتدحرج ويثقل السيارة</div></div></div>
+              <div class="flex items-center gap-2">
+                <button data-cargo="barrel" data-delta="-1" class="cargo-qty-btn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">−</button>
+                <span id="qtyBarrel" class="w-5 text-center font-black text-rose-400">1</span>
+                <button data-cargo="barrel" data-delta="1" class="cargo-qty-btn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">+</button>
+              </div>
+            </div>
+            <div class="bg-slate-800/80 rounded-xl p-2.5 flex items-center justify-between">
+              <div class="flex items-center gap-2"><span class="text-xl">🟣</span><div><div class="text-xs font-bold">صندوق مطاطي</div><div class="text-[10px] text-slate-400">شديد الارتداد والقفز!</div></div></div>
+              <div class="flex items-center gap-2">
+                <button data-cargo="rubber" data-delta="-1" class="cargo-qty-btn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">−</button>
+                <span id="qtyRubber" class="w-5 text-center font-black text-purple-400">0</span>
+                <button data-cargo="rubber" data-delta="1" class="cargo-qty-btn w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-black">+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- أزرار الحفظ والقيادة أسفل الورشة -->
+        <div class="p-3 border-t border-slate-800 space-y-2 bg-slate-950/50">
+          <div class="flex gap-1.5">
+            <input id="carNameInput" type="text" placeholder="اسم السيارة..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-amber-400" value="شاحنتي المخصصة" />
+            <button id="btnSaveCar" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition">💾 حفظ</button>
+          </div>
+          <button id="btnDriveNow" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-slate-950 font-black text-sm shadow-lg transition">
+            🎮 القيادة على الطريق الحالي ➔
+          </button>
+        </div>
+      </aside>
+
+      <!-- مخطط السيارة التفاعلي + اختبار السقوط الحي -->
+      <div class="relative flex-1 h-full overflow-hidden bg-slate-950">
+        <canvas id="carCanvas" class="w-full h-full"></canvas>
+
+        <!-- شريط علوي داخل الورشة -->
+        <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="studio-glass px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-3 pointer-events-auto">
+            <span>🧱 القطع: <b id="carStatBlocks" class="text-cyan-400">0</b></span>
+            <span>🛞 العجلات: <b id="carStatWheels" class="text-amber-400">0</b></span>
+            <span>⚖️ الوزن: <b id="carStatWeight" class="text-emerald-400">0</b></span>
+          </div>
+
+          <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btnWorkshopTest" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-black shadow-lg transition">
+              🧪 اختبار السقوط والتوازن
+            </button>
+            <button id="btnClearCar" class="studio-glass px-3 py-2 rounded-xl text-xs font-bold text-rose-300 hover:bg-rose-950/60 transition">🗑️ مسح الكل</button>
+          </div>
+        </div>
+
+        <!-- أزرار تشغيل العجلات أثناء اختبار الورشة -->
+        <div id="workshopTestControls" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 z-20">
+          <button id="wtGas" class="pedal-btn px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg">🚀 تدوير للأمام (D)</button>
+          <button id="wtBrake" class="pedal-btn px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm shadow-lg">🛑 تدوير للخلف (A)</button>
+          <button id="wtDropAgain" class="px-4 py-2.5 rounded-xl studio-glass hover:bg-slate-800 text-amber-300 font-bold text-sm">⬇️ إسقاط مجدداً</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- درج مختبر الفيزياء القابل للطي (Physics Lab Drawer) -->
+    <!-- =================================================================== -->
+    <aside id="physicsLabDrawer" class="hidden absolute top-3 left-3 w-72 studio-glass rounded-2xl p-4 shadow-2xl z-30 space-y-3">
+      <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+        <span class="font-black text-sm text-indigo-300">⚙️ مختبر الفيزياء الحي</span>
+        <button id="btnCloseLab" class="text-slate-400 hover:text-white font-bold">✕</button>
+      </div>
+      <div>
+        <div class="flex justify-between text-xs font-bold mb-1"><span>الجاذبية (Gravity)</span><span id="labGravVal" class="text-amber-400">1.00</span></div>
+        <input id="labGrav" type="range" min="0.25" max="2.0" step="0.05" value="1.0" class="w-full">
+      </div>
+      <div>
+        <div class="flex justify-between text-xs font-bold mb-1"><span>مرونة المساعدات</span><span id="labSuspVal" class="text-amber-400">0.22</span></div>
+        <input id="labSusp" type="range" min="0.08" max="0.55" step="0.02" value="0.22" class="w-full">
+      </div>
+      <div>
+        <div class="flex justify-between text-xs font-bold mb-1"><span>ارتداد الطرود</span><span id="labBounceVal" class="text-amber-400">0.15</span></div>
+        <input id="labBounce" type="range" min="0.0" max="0.85" step="0.05" value="0.15" class="w-full">
+      </div>
+      <div class="flex items-center justify-between bg-slate-800/70 px-3 py-2 rounded-xl">
+        <span class="text-xs font-bold">🐢 حركة بطيئة (Slow-Mo)</span>
+        <input id="labSlowMo" type="checkbox" class="w-4 h-4 accent-indigo-500 cursor-pointer">
+      </div>
+      <button id="btnLabDropCargo" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition">📦 إسقاط طرد إضافي عشوائي</button>
+      <button id="btnLabReset" class="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">↺ استعادة القيم الافتراضية</button>
+    </aside>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- النوافذ المنبثقة: مكتبة الطرق + المرآب + إشعارات Toast -->
+  <!-- ===================================================================== -->
+  <!-- نافذة مكتبة الطرق -->
+  <div id="modalTracksLib" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-black text-base text-cyan-400">🗺️ مكتبة الطرق الجاهزة والمحفوظة</h3>
+        <button class="close-modal text-slate-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4 flex-1">
+        <div>
+          <div class="text-xs font-bold text-slate-400 mb-2">طرق جاهزة للتجربة أو التعديل:</div>
+          <div id="builtInTracksList" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-slate-400 mb-2">طرقك المحفوظة:</div>
+          <div id="savedTracksList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+        <!-- تصدير واستيراد JSON -->
+        <div class="pt-3 border-t border-slate-800 space-y-2">
+          <div class="text-xs font-bold text-amber-400">📤 مشاركة واستيراد (JSON الطريق + السيارة)</div>
+          <textarea id="jsonExchangeArea" rows="3" placeholder="الصق كود JSON هنا للاستيراد، أو اضغط تصدير لنسخ مشروعك الحالي..." class="w-full p-2 rounded-xl bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-300 focus:outline-none focus:border-cyan-400"></textarea>
+          <div class="flex gap-2">
+            <button id="btnExportJSON" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">📋 تصدير ونسخ الكود</button>
+            <button id="btnImportJSON" class="flex-1 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">📥 استيراد الكود</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة مرآب السيارات -->
+  <div id="modalGarage" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-xl max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-black text-base text-amber-400">🚘 مرآب السيارات المحفوظة</h3>
+        <button class="close-modal text-slate-400 hover:text-white font-bold text-lg">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3 flex-1">
+        <div id="savedCarsList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- إشعار Toast -->
+  <div id="toastBox" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 border border-cyan-500/50 text-white px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-2xl z-50 opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    (() => {
+      const { Engine, World, Bodies, Body, Composite, Constraint, Events, Vector } = Matter;
+
+      // =========================================================================
+      // 1. نظام الإشعارات (Toast) ومحرك الصوت (Web Audio API)
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toastBox');
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2400);
+      }
+
+      class SoundEngine {
+        constructor() {
+          this.ctx = null; this.muted = false; this.ready = false;
+          this.engOsc = null; this.engGain = null; this.engFilter = null;
+        }
+        init() {
+          if (this.ready) {
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            return;
+          }
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AC();
+            this.engOsc = this.ctx.createOscillator();
+            this.engFilter = this.ctx.createBiquadFilter();
+            this.engGain = this.ctx.createGain();
+            this.engOsc.type = 'sawtooth';
+            this.engOsc.frequency.value = 45;
+            this.engFilter.type = 'lowpass';
+            this.engFilter.frequency.value = 170;
+            this.engGain.gain.value = 0;
+            this.engOsc.connect(this.engFilter);
+            this.engFilter.connect(this.engGain);
+            this.engGain.connect(this.ctx.destination);
+            this.engOsc.start();
+            this.ready = true;
+          } catch (e) {}
+        }
+        updateEngine(speedRatio, active, nitro = false) {
+          if (!this.ready || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (this.muted) { this.engGain.gain.setTargetAtTime(0, now, 0.05); return; }
+          const freq = 42 + Math.min(1, speedRatio) * 65 + (active ? 22 : 0) + (nitro ? 45 : 0);
+          const gain = active ? (nitro ? 0.095 : 0.065) : 0.022;
+          this.engOsc.frequency.setTargetAtTime(freq, now, 0.07);
+          this.engFilter.frequency.setTargetAtTime(160 + freq * 2.3, now, 0.07);
+          this.engGain.gain.setTargetAtTime(gain, now, 0.07);
+        }
+        stopEngine() {
+          if (!this.ready || !this.ctx) return;
+          this.engGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        }
+        playClick() {
+          if (!this.ready || this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(520, now);
+          o.frequency.exponentialRampToValueAtTime(280, now + 0.05);
+          g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          o.connect(g); g.connect(this.ctx.destination);
+          o.start(now); o.stop(now + 0.065);
+        }
+        playThump(intensity = 0.5) {
+          if (!this.ready || this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(115 + intensity * 40, now);
+          o.frequency.exponentialRampToValueAtTime(36, now + 0.11);
+          g.gain.setValueAtTime(Math.min(0.2, intensity * 0.18), now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          o.connect(g); g.connect(this.ctx.destination);
+          o.start(now); o.stop(now + 0.13);
+        }
+        playShatter() {
+          if (!this.ready || this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.22, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.3));
+          const src = this.ctx.createBufferSource(); src.buffer = buf;
+          const flt = this.ctx.createBiquadFilter(); flt.type = 'highpass'; flt.frequency.value = 1900;
+          const g = this.ctx.createGain(); g.gain.setValueAtTime(0.22, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          src.connect(flt); flt.connect(g); g.connect(this.ctx.destination); src.start(now);
+        }
+        playBoost() {
+          if (!this.ready || this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+          o.type = 'sawtooth'; o.frequency.setValueAtTime(180, now);
+          o.frequency.exponentialRampToValueAtTime(620, now + 0.18);
+          g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          o.connect(g); g.connect(this.ctx.destination);
+          o.start(now); o.stop(now + 0.21);
+        }
+        playVictory() {
+          if (!this.ready || this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i * 0.09);
+            g.gain.setValueAtTime(0.14, now + i * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.3);
+            o.connect(g); g.connect(this.ctx.destination);
+            o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.32);
+          });
+        }
+        playFail() {
+          if (!this.ready || this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          [320, 260, 190].forEach((f, i) => {
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = 'sawtooth'; o.frequency.setValueAtTime(f, now + i * 0.14);
+            g.gain.setValueAtTime(0.08, now + i * 0.14);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.25);
+            o.connect(g); g.connect(this.ctx.destination);
+            o.start(now + i * 0.14); o.stop(now + i * 0.14 + 0.27);
+          });
+        }
+      }
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // 2. القوالب الجاهزة للسيارات والطرق والبيئات
+      // =========================================================================
+      const THEMES = {
+        countryside: {
+          name: 'ريف مشمس', skyTop: '#0284c7', skyBottom: '#bae6fd',
+          hillFar: '#475569', hillNear: '#334155', grass: '#22c55e', grassLight: '#86efac', dirt: '#78350f', sun: '#fef08a'
+        },
+        desert: {
+          name: 'صحراء غروب', skyTop: '#7c2d12', skyBottom: '#fbbf24',
+          hillFar: '#9a3412', hillNear: '#7c2d12', grass: '#d97706', grassLight: '#fde68a', dirt: '#713f12', sun: '#fed7aa'
+        },
+        night: {
+          name: 'جبال ليلية', skyTop: '#020617', skyBottom: '#1e1b4b',
+          hillFar: '#1e293b', hillNear: '#0f172a', grass: '#0f766e', grassLight: '#5eead4', dirt: '#1e293b', sun: '#e2e8f0'
+        }
+      };
+
+      const CAR_PRESETS = {
+        pickup: {
+          name: 'شاحنة التوصيل', color: '#f97316',
+          wheelRadius: 24, enginePower: 1.05, suspensionStiffness: 0.22, suspensionLength: 26, tireFriction: 1.0,
+          blocks: [
+            { gx: -3, gy: 0, type: 'wall' }, { gx: -3, gy: 1, type: 'frame' },
+            { gx: -2, gy: 1, type: 'frame' }, { gx: -1, gy: 1, type: 'frame' },
+            { gx: 0, gy: 1, type: 'frame' }, { gx: 1, gy: 1, type: 'frame' },
+            { gx: 2, gy: 1, type: 'frame' }, { gx: 3, gy: 1, type: 'bumper' },
+            { gx: 1, gy: 0, type: 'cabin' }, { gx: 2, gy: 0, type: 'cabin' }
+          ],
+          wheels: [{ gx: -2, gy: 1 }, { gx: 2, gy: 1 }],
+          cargo: { cardboard: 3, fragile: 1, barrel: 1, rubber: 0 }
+        },
+        monster: {
+          name: 'وحش التضاريس 4x4', color: '#22c55e',
+          wheelRadius: 34, enginePower: 1.45, suspensionStiffness: 0.18, suspensionLength: 36, tireFriction: 1.25,
+          blocks: [
+            { gx: -3, gy: 0, type: 'wall' }, { gx: -3, gy: 1, type: 'steel' },
+            { gx: -2, gy: 1, type: 'steel' }, { gx: -1, gy: 1, type: 'steel' },
+            { gx: 0, gy: 1, type: 'steel' }, { gx: 1, gy: 1, type: 'steel' },
+            { gx: 2, gy: 1, type: 'bumper' }, { gx: 0, gy: 0, type: 'cabin' },
+            { gx: 1, gy: 0, type: 'cabin' }, { gx: -4, gy: 1, type: 'nitro' }
+          ],
+          wheels: [{ gx: -2, gy: 1 }, { gx: 1, gy: 1 }],
+          cargo: { cardboard: 2, fragile: 0, barrel: 2, rubber: 1 }
+        },
+        hauler: {
+          name: 'شاحنة ثقيلة 6x6', color: '#3b82f6',
+          wheelRadius: 24, enginePower: 1.35, suspensionStiffness: 0.28, suspensionLength: 24, tireFriction: 1.15,
+          blocks: [
+            { gx: -4, gy: -1, type: 'wall' }, { gx: -4, gy: 0, type: 'wall' }, { gx: -4, gy: 1, type: 'steel' },
+            { gx: -3, gy: 1, type: 'steel' }, { gx: -2, gy: 1, type: 'steel' },
+            { gx: -1, gy: 1, type: 'steel' }, { gx: 0, gy: 1, type: 'steel' },
+            { gx: 1, gy: 1, type: 'steel' }, { gx: 2, gy: 1, type: 'frame' },
+            { gx: 3, gy: 1, type: 'bumper' }, { gx: 1, gy: 0, type: 'cabin' },
+            { gx: 2, gy: 0, type: 'cabin' }, { gx: 0, gy: 0, type: 'wall' }
+          ],
+          wheels: [{ gx: -3, gy: 1 }, { gx: -1, gy: 1 }, { gx: 2, gy: 1 }],
+          cargo: { cardboard: 4, fragile: 1, barrel: 2, rubber: 0 }
+        },
+        buggy: {
+          name: 'عربة صحراوية سريعة', color: '#eab308',
+          wheelRadius: 22, enginePower: 1.6, suspensionStiffness: 0.20, suspensionLength: 28, tireFriction: 1.1,
+          blocks: [
+            { gx: -2, gy: 0, type: 'wall' }, { gx: -2, gy: 1, type: 'frame' },
+            { gx: -1, gy: 1, type: 'frame' }, { gx: 0, gy: 1, type: 'frame' },
+            { gx: 1, gy: 1, type: 'frame' }, { gx: 2, gy: 1, type: 'bumper' },
+            { gx: 0, gy: 0, type: 'cabin' }, { gx: -3, gy: 1, type: 'nitro' }
+          ],
+          wheels: [{ gx: -2, gy: 1 }, { gx: 1, gy: 1 }],
+          cargo: { cardboard: 2, fragile: 0, barrel: 0, rubber: 2 }
+        }
+      };
+
+      function generateBuiltInTracks() {
+        // 1. تلال الريف
+        const t1 = [];
+        for (let x = -200; x <= 3400; x += 80) {
+          let y = 420;
+          if (x > 360 && x < 3100) {
+            const k = (x - 360) / 180;
+            y = 420 - Math.sin(k * 0.75) * 60 - Math.sin(k * 1.5) * 22;
+          } else if (x >= 3100) y = 400;
+          t1.push({ x, y: Math.round(y) });
+        }
+
+        // 2. الجسر المعلق
+        const t2 = [];
+        for (let x = -200; x <= 3800; x += 80) {
+          if (x > 1380 && x < 2060) continue; // فجوة الجسر
+          let y = 420;
+          if (x > 360 && x <= 1380) {
+            const k = (x - 360) / 160;
+            y = 415 - Math.sin(k * 0.85) * 65;
+          } else if (x >= 2060 && x < 3500) {
+            const k = (x - 2060) / 160;
+            y = 415 - Math.sin(k * 0.9) * 70 - Math.cos(k * 1.7) * 20;
+          } else if (x >= 3500) y = 400;
+          t2.push({ x, y: Math.round(y) });
+        }
+
+        // 3. قمة الجبل الليلي
+        const t3 = [];
+        for (let x = -200; x <= 4100; x += 80) {
+          let y = 430;
+          if (x > 360 && x < 3800) {
+            const k = (x - 360) / 150;
+            y = 430 - Math.sin(k * 0.95) * 90 - Math.sin(k * 2.0) * 28;
+          } else if (x >= 3800) y = 390;
+          t3.push({ x, y: Math.round(y) });
+        }
+
+        return [
+          {
+            name: '1. تلال الريف', theme: 'countryside', terrain: t1,
+            obstacles: [
+              { id: 'o1', type: 'ramp', x: 1150, y: 370, angle: -18 },
+              { id: 'o2', type: 'boost', x: 1750, y: 410, angle: 0 },
+              { id: 'o3', type: 'boulder', x: 2420, y: 380, angle: 0 }
+            ],
+            start: { x: 140, y: 350 }, finish: { x: 3220, y: 400 }
+          },
+          {
+            name: '2. الجسر المعلق', theme: 'desert', terrain: t2,
+            obstacles: [
+              { id: 'b1', type: 'bridge', x: 1380, y: 415, x2: 2060, y2: 415, angle: 0 },
+              { id: 'm1', type: 'mud', x: 2580, y: 420, angle: 0 },
+              { id: 'r1', type: 'ramp', x: 3000, y: 380, angle: -20 }
+            ],
+            start: { x: 140, y: 350 }, finish: { x: 3620, y: 400 }
+          },
+          {
+            name: '3. قمة الجبل الليلي', theme: 'night', terrain: t3,
+            obstacles: [
+              { id: 's1', type: 'seesaw', x: 1480, y: 340, angle: 0 },
+              { id: 'bo1', type: 'boost', x: 2150, y: 390, angle: -10 },
+              { id: 'b2', type: 'boulder', x: 2850, y: 360, angle: 0 },
+              { id: 'b3', type: 'boulder', x: 3320, y: 360, angle: 0 }
+            ],
+            start: { x: 140, y: 360 }, finish: { x: 3920, y: 390 }
+          }
+        ];
+      }
+
+      const BUILTIN_TRACKS = generateBuiltInTracks();
+
+      // الحالة العالمية الحالية للتطبيق
+      let activeMode = 'play'; // 'play' | 'track' | 'car'
+      let currentCar = JSON.parse(JSON.stringify(CAR_PRESETS.pickup));
+      let currentTrack = JSON.parse(JSON.stringify(BUILTIN_TRACKS[0]));
+
+      // إعدادات مختبر الفيزياء
+      const labParams = { gravity: 1.0, suspension: 0.22, bounce: 0.15, slowMo: false };
+
+      // =========================================================================
+      // 3. دالة بناء المركبة والطريق في Matter.js (مشتركة بين اللعب والورشة)
+      // =========================================================================
+      const CAT_TERRAIN = 0x0001;
+      const CAT_TRUCK   = 0x0002;
+      const CAT_WHEEL   = 0x0004;
+      const CAT_CARGO   = 0x0008;
+      const CAT_BRIDGE  = 0x0010;
+
+      const BLOCK_SIZE = 28;
+
+      function buildVehicleInWorld(world, carData, spawnX, spawnY, spawnCargo = true) {
+        const carGroup = Body.nextGroup(true);
+        const blocks = carData.blocks.length > 0 ? carData.blocks : [{ gx: 0, gy: 0, type: 'frame' }];
+
+        // حساب مركز الكتلة الهندسي للقطع
+        const parts = [];
+        let hasCabin = false;
+        let cabinOffset = { x: 0, y: 0 };
+        let nitroOffsets = [];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity;
+
+        blocks.forEach((b) => {
+          const lx = b.gx * BLOCK_SIZE;
+          const ly = b.gy * BLOCK_SIZE;
+          minX = Math.min(minX, lx);
+          maxX = Math.max(maxX, lx);
+          minY = Math.min(minY, ly);
+
+          let density = 0.0032;
+          if (b.type === 'steel') density = 0.0068;
+          else if (b.type === 'wall') density = 0.0018;
+          else if (b.type === 'cabin') {
+            density = 0.0016;
+            hasCabin = true;
+            cabinOffset = { x: lx, y: ly };
+          } else if (b.type === 'nitro') {
+            density = 0.002;
+            nitroOffsets.push({ x: lx, y: ly });
+          }
+
+          const part = Bodies.rectangle(spawnX + lx, spawnY + ly, BLOCK_SIZE, BLOCK_SIZE, {
+            density,
+            friction: 0.65,
+            restitution: 0.05,
+            label: 'chassis_part',
+            collisionFilter: {
+              group: carGroup,
+              category: CAT_TRUCK,
+              mask: CAT_TERRAIN | CAT_BRIDGE | CAT_CARGO
+            }
+          });
+          part.blockMeta = b;
+          parts.push(part);
+        });
+
+        const chassis = Body.create({
+          parts,
+          friction: 0.65,
+          restitution: 0.05,
+          label: 'chassis',
+          collisionFilter: {
+            group: carGroup,
+            category: CAT_TRUCK,
+            mask: CAT_TERRAIN | CAT_BRIDGE | CAT_CARGO
+          }
+        });
+
+        // بناء العجلات والمساعدات
+        const wheelList = carData.wheels.length > 0 ? carData.wheels : [{ gx: -1, gy: 0 }, { gx: 1, gy: 0 }];
+        const wheels = [];
+        const springs = [];
+        const wRadius = carData.wheelRadius || 24;
+        const suspLen = carData.suspensionLength || 26;
+        const suspStiff = labParams.suspension || carData.suspensionStiffness || 0.22;
+
+        wheelList.forEach((w) => {
+          const anchorWorldX = spawnX + w.gx * BLOCK_SIZE;
+          const anchorWorldY = spawnY + w.gy * BLOCK_SIZE;
+          // نقطة التثبيت بالنسبة لمركز كتلة الشاسيه
+          const localAnchor = {
+            x: anchorWorldX - chassis.position.x,
+            y: anchorWorldY - chassis.position.y
+          };
+
+          const wheelBody = Bodies.circle(anchorWorldX, anchorWorldY + suspLen, wRadius, {
+            density: 0.0045,
+            friction: carData.tireFriction || 1.0,
+            frictionStatic: (carData.tireFriction || 1.0) * 1.15,
+            restitution: 0.1,
+            label: 'wheel',
+            collisionFilter: {
+              group: carGroup,
+              category: CAT_WHEEL,
+              mask: CAT_TERRAIN | CAT_BRIDGE
+            }
+          });
+
+          // نابض عمودي رئيسي
+          const spring = Constraint.create({
+            bodyA: chassis,
+            pointA: localAnchor,
+            bodyB: wheelBody,
+            stiffness: suspStiff,
+            damping: 0.18,
+            length: suspLen
+          });
+
+          // ذراع تثبيت جانبي لمنع انحراف العجلة أفقياً
+          const armOffsetX = localAnchor.x >= 0 ? -24 : 24;
+          const arm = Constraint.create({
+            bodyA: chassis,
+            pointA: { x: localAnchor.x + armOffsetX, y: localAnchor.y },
+            bodyB: wheelBody,
+            stiffness: 0.32,
+            damping: 0.22,
+            length: Math.hypot(armOffsetX, suspLen)
+          });
+
+          wheels.push({ body: wheelBody, localAnchor, radius: wRadius });
+          springs.push(spring, arm);
+          World.add(world, [wheelBody, spring, arm]);
+        });
+
+        // رأس السائق Ragdoll داخل المقصورة
+        let driverHead = null;
+        if (hasCabin) {
+          const headX = spawnX + cabinOffset.x;
+          const headY = spawnY + cabinOffset.y - 6;
+          driverHead = Bodies.circle(headX, headY, 9, {
+            density: 0.0006,
+            frictionAir: 0.08,
+            collisionFilter: { group: carGroup, mask: 0 }
+          });
+          const neck = Constraint.create({
+            bodyA: chassis,
+            pointA: { x: headX - chassis.position.x, y: (headY + 10) - chassis.position.y },
+            bodyB: driverHead,
+            stiffness: 0.15,
+            damping: 0.12,
+            length: 9
+          });
+          World.add(world, [driverHead, neck]);
+        }
+
+        World.add(world, chassis);
+
+        // إنشاء الطرود فوق الصندوق الخلفي
+        const parcels = [];
+        if (spawnCargo && carData.cargo) {
+          const cargoTypes = [];
+          for (let i = 0; i < (carData.cargo.cardboard || 0); i++) cargoTypes.push('cardboard');
+          for (let i = 0; i < (carData.cargo.fragile || 0); i++) cargoTypes.push('fragile');
+          for (let i = 0; i < (carData.cargo.barrel || 0); i++) cargoTypes.push('barrel');
+          for (let i = 0; i < (carData.cargo.rubber || 0); i++) cargoTypes.push('rubber');
+
+          const bedCenterX = spawnX + (minX + maxX) / 2 - 18;
+          const bedTopY = spawnY + minY - 24;
+
+          cargoTypes.forEach((type, idx) => {
+            const col = idx % 2;
+            const row = Math.floor(idx / 2);
+            const px = bedCenterX + (col === 0 ? -16 : 16);
+            const py = bedTopY - row * 28;
+            parcels.push(spawnSingleParcel(world, type, px, py));
+          });
+        }
+
+        return {
+          chassis, wheels, springs, driverHead, parcels,
+          hasNitro: nitroOffsets.length > 0,
+          nitroOffsets: nitroOffsets.map(o => ({
+            x: (spawnX + o.x) - chassis.position.x,
+            y: (spawnY + o.y) - chassis.position.y
+          })),
+          color: carData.color || '#f97316',
+          enginePower: carData.enginePower || 1.0
+        };
+      }
+
+      function spawnSingleParcel(world, type, x, y) {
+        let body;
+        if (type === 'cardboard') {
+          body = Bodies.rectangle(x, y, 28, 22, {
+            density: 0.0014, friction: 0.8, restitution: labParams.bounce, label: 'parcel',
+            collisionFilter: { category: CAT_CARGO, mask: CAT_TRUCK | CAT_CARGO | CAT_TERRAIN | CAT_BRIDGE }
+          });
+          body.parcelData = { type, w: 28, h: 22, intact: true, cracks: 0 };
+        } else if (type === 'fragile') {
+          body = Bodies.rectangle(x, y, 26, 24, {
+            density: 0.0012, friction: 0.75, restitution: labParams.bounce, label: 'parcel',
+            collisionFilter: { category: CAT_CARGO, mask: CAT_TRUCK | CAT_CARGO | CAT_TERRAIN | CAT_BRIDGE }
+          });
+          body.parcelData = { type, w: 26, h: 24, intact: true, cracks: 0 };
+        } else if (type === 'barrel') {
+          body = Bodies.circle(x, y, 14, {
+            density: 0.0028, friction: 0.65, restitution: labParams.bounce + 0.05, label: 'parcel',
+            collisionFilter: { category: CAT_CARGO, mask: CAT_TRUCK | CAT_CARGO | CAT_TERRAIN | CAT_BRIDGE }
+          });
+          body.parcelData = { type, r: 14, intact: true, cracks: 0 };
+        } else {
+          // صندوق مطاطي نطاط
+          body = Bodies.rectangle(x, y, 26, 26, {
+            density: 0.0012, friction: 0.7, restitution: Math.max(0.75, labParams.bounce + 0.45), label: 'parcel',
+            collisionFilter: { category: CAT_CARGO, mask: CAT_TRUCK | CAT_CARGO | CAT_TERRAIN | CAT_BRIDGE }
+          });
+          body.parcelData = { type: 'rubber', w: 26, h: 26, intact: true, cracks: 0 };
+        }
+        World.add(world, body);
+        return body;
+      }
+
+      function drawVehicle(ctx, vehicle) {
+        const c = vehicle.chassis;
+        const cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+
+        // رسم المساعدات (النوابض)
+        vehicle.wheels.forEach((w) => {
+          const ax = c.position.x + (w.localAnchor.x * cos - w.localAnchor.y * sin);
+          const ay = c.position.y + (w.localAnchor.x * sin + w.localAnchor.y * cos);
+          const bx = w.body.position.x, by = w.body.position.y;
+          const dist = Math.hypot(bx - ax, by - ay);
+          const ang = Math.atan2(by - ay, bx - ax);
+          ctx.save();
+          ctx.translate(ax, ay); ctx.rotate(ang);
+          ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(0, 0);
+          for (let i = 1; i <= 5; i++) ctx.lineTo((dist / 6) * i, i % 2 === 0 ? -5 : 5);
+          ctx.lineTo(dist, 0); ctx.stroke();
+          ctx.restore();
+        });
+
+        // رسم رأس السائق Ragdoll
+        if (vehicle.driverHead) {
+          const h = vehicle.driverHead;
+          ctx.save();
+          ctx.translate(h.position.x, h.position.y); ctx.rotate(h.angle);
+          ctx.fillStyle = '#fed7aa'; ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#2563eb';
+          ctx.beginPath(); ctx.arc(0, -2, 9, Math.PI, 0); ctx.fill();
+          ctx.fillRect(0, -4, 12, 3);
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(3.5, -1, 1.6, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        // رسم قطع الهيكل
+        for (let i = 1; i < c.parts.length; i++) {
+          const part = c.parts[i];
+          const meta = part.blockMeta || { type: 'frame' };
+          ctx.save();
+          ctx.translate(part.position.x, part.position.y);
+          ctx.rotate(c.angle);
+
+          const half = BLOCK_SIZE / 2;
+          if (meta.type === 'frame') {
+            ctx.fillStyle = vehicle.color;
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(-half, -half, BLOCK_SIZE, BLOCK_SIZE, 4); ctx.fill(); ctx.stroke();
+          } else if (meta.type === 'steel') {
+            ctx.fillStyle = '#64748b';
+            ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(-half, -half, BLOCK_SIZE, BLOCK_SIZE, 3); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.arc(-7, -7, 2, 0, Math.PI * 2); ctx.arc(7, 7, 2, 0, Math.PI * 2); ctx.fill();
+          } else if (meta.type === 'wall') {
+            ctx.fillStyle = '#b45309';
+            ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(-half, -half, BLOCK_SIZE, BLOCK_SIZE, 3); ctx.fill(); ctx.stroke();
+          } else if (meta.type === 'cabin') {
+            ctx.fillStyle = vehicle.color;
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(-half, -half, BLOCK_SIZE, BLOCK_SIZE, 5); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.72)';
+            ctx.beginPath(); ctx.roundRect(-half + 4, -half + 4, BLOCK_SIZE - 8, BLOCK_SIZE - 10, 3); ctx.fill();
+          } else if (meta.type === 'bumper') {
+            ctx.fillStyle = '#334155';
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(-half, -half + 4, BLOCK_SIZE, BLOCK_SIZE - 8, 5); ctx.fill(); ctx.stroke();
+          } else if (meta.type === 'nitro') {
+            ctx.fillStyle = '#dc2626';
+            ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.roundRect(-half, -half + 4, BLOCK_SIZE, BLOCK_SIZE - 8, 6); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#fef08a'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('🔥', 0, 1);
+          }
+          ctx.restore();
+        }
+
+        // رسم العجلات
+        vehicle.wheels.forEach((w) => {
+          const b = w.body;
+          ctx.save();
+          ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle);
+          ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#020617'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(0, 0, w.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath(); ctx.arc(0, 0, w.radius * 0.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#475569'; ctx.lineWidth = 2.5;
+          for (let k = 0; k < 4; k++) {
+            const a = (k * Math.PI) / 2;
+            ctx.beginPath(); ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(a) * w.radius * 0.48, Math.sin(a) * w.radius * 0.48); ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+
+      function drawParcelBody(ctx, p) {
+        if (!p.parcelData || !p.parcelData.intact) return;
+        const d = p.parcelData;
+        ctx.save();
+        ctx.translate(p.position.x, p.position.y); ctx.rotate(p.angle);
+        if (d.type === 'cardboard') {
+          ctx.fillStyle = '#d97706'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-d.w / 2, -d.h / 2, d.w, d.h, 3); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fde68a'; ctx.fillRect(-3.5, -d.h / 2, 7, d.h);
+        } else if (d.type === 'fragile') {
+          ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-d.w / 2, -d.h / 2, d.w, d.h, 4); ctx.fill(); ctx.stroke();
+          ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('🍷', 0, 1);
+        } else if (d.type === 'barrel') {
+          ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, d.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#facc15'; ctx.fillRect(-d.r + 3, -3.5, (d.r - 3) * 2, 7);
+        } else {
+          ctx.fillStyle = '#9333ea'; ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(-d.w / 2, -d.h / 2, d.w, d.h, 7); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 4. محرك وضع اللعب (PLAY MODE CONTROLLER)
+      // =========================================================================
+      const playCanvas = document.getElementById('playCanvas');
+      const playCtx = playCanvas.getContext('2d');
+      let playEngine = null, playWorld = null, playRaf = null;
+      let playVehicle = null, playState = 'playing';
+      let playBridges = [], playSeesaws = [], playRamps = [], playBoulders = [], playBoosts = [], playMuds = [];
+      let playParticles = [];
+      let playStartTime = 0, playElapsed = 0, playNitroFuel = 100, playTotalCargo = 0, playUpsideTimer = 0;
+      const playCam = { x: 200, y: 350, zoom: 1.0 };
+      const playKeys = { gas: false, brake: false, tiltFwd: false, tiltBack: false, nitro: false };
+
+      function spawnPlayParticles(x, y, count, color, speed = 3, life = 35, size = 4, grav = 0.08) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2, s = (0.3 + Math.random() * 0.7) * speed;
+          playParticles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, color, life, maxLife: life, size, grav });
+        }
+      }
+
+      function stopPlayMode() {
+        if (playRaf) { cancelAnimationFrame(playRaf); playRaf = null; }
+        if (playEngine) { World.clear(playEngine.world, false); Engine.clear(playEngine); playEngine = null; }
+        sound.stopEngine();
+      }
+
+      function startPlayMode() {
+        stopPlayMode();
+        const rect = playCanvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        playCanvas.width = rect.width * dpr;
+        playCanvas.height = rect.height * dpr;
+        playCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        playEngine = Engine.create();
+        playWorld = playEngine.world;
+        playEngine.gravity.y = labParams.gravity;
+
+        playState = 'playing';
+        playStartTime = performance.now();
+        playElapsed = 0;
+        playNitroFuel = 100;
+        playUpsideTimer = 0;
+        playParticles = [];
+        playBridges = []; playSeesaws = []; playRamps = []; playBoulders = []; playBoosts = []; playMuds = [];
+
+        document.getElementById('playResultModal').classList.add('hidden');
+        document.getElementById('playResultModal').classList.remove('flex');
+
+        // بناء التضاريس من currentTrack.terrain
+        const pts = currentTrack.terrain;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p1 = pts[i], p2 = pts[i + 1];
+          const dx = p2.x - p1.x, dy = p2.y - p1.y;
+          const dist = Math.hypot(dx, dy);
+          // إذا كانت المسافة كبيرة جداً نعتبرها فجوة (مثل فجوة الجسر)
+          if (dist > 260) continue;
+          const ang = Math.atan2(dy, dx);
+          const cx = (p1.x + p2.x) / 2, cy = (p1.y + p2.y) / 2;
+          const thick = 44;
+          const seg = Bodies.rectangle(
+            cx - Math.sin(ang) * (thick / 2),
+            cy + Math.cos(ang) * (thick / 2),
+            dist + 8, thick,
+            { isStatic: true, angle: ang, friction: 0.9, restitution: 0.05, label: 'terrain', collisionFilter: { category: CAT_TERRAIN } }
+          );
+          World.add(playWorld, seg);
+        }
+
+        // بناء العقبات
+        currentTrack.obstacles.forEach((ob) => {
+          const rad = ((ob.angle || 0) * Math.PI) / 180;
+          if (ob.type === 'bridge') {
+            const x1 = ob.x, y1 = ob.y, x2 = ob.x2 || ob.x + 360, y2 = ob.y2 || ob.y;
+            const totalLen = Math.hypot(x2 - x1, y2 - y1);
+            const count = Math.max(5, Math.min(14, Math.round(totalLen / 55)));
+            const pw = totalLen / count;
+            const planks = [];
+            let prev = null;
+            for (let i = 0; i < count; i++) {
+              const t = (i + 0.5) / count;
+              const px = x1 + (x2 - x1) * t, py = y1 + (y2 - y1) * t;
+              const plank = Bodies.rectangle(px, py, pw - 2, 16, {
+                density: 0.006, friction: 0.85, label: 'bridge',
+                collisionFilter: { category: CAT_BRIDGE, mask: CAT_WHEEL | CAT_TRUCK | CAT_CARGO }
+              });
+              planks.push(plank); World.add(playWorld, plank);
+              if (i === 0) {
+                World.add(playWorld, Constraint.create({ pointA: { x: x1, y: y1 }, bodyB: plank, pointB: { x: -pw / 2 + 2, y: 0 }, stiffness: 0.9, length: 2 }));
+              } else {
+                World.add(playWorld, Constraint.create({ bodyA: prev, pointA: { x: pw / 2 - 2, y: 0 }, bodyB: plank, pointB: { x: -pw / 2 + 2, y: 0 }, stiffness: 0.85, length: 2 }));
+              }
+              if (i === count - 1) {
+                World.add(playWorld, Constraint.create({ bodyA: plank, pointA: { x: pw / 2 - 2, y: 0 }, pointB: { x: x2, y: y2 }, stiffness: 0.9, length: 2 }));
+              }
+              prev = plank;
+            }
+            playBridges.push(planks);
+          } else if (ob.type === 'seesaw') {
+            const plank = Bodies.rectangle(ob.x, ob.y, 280, 18, {
+              density: 0.008, friction: 0.9, label: 'seesaw',
+              collisionFilter: { category: CAT_BRIDGE, mask: CAT_WHEEL | CAT_TRUCK | CAT_CARGO | CAT_TERRAIN }
+            });
+            World.add(playWorld, [plank, Constraint.create({ pointA: { x: ob.x, y: ob.y }, bodyB: plank, stiffness: 1, length: 0 })]);
+            playSeesaws.push({ body: plank, pivot: { x: ob.x, y: ob.y } });
+          } else if (ob.type === 'ramp') {
+            const ramp = Bodies.rectangle(ob.x, ob.y, 170, 18, {
+              isStatic: true, angle: rad, friction: 0.85, label: 'ramp',
+              collisionFilter: { category: CAT_TERRAIN }
+            });
+            World.add(playWorld, ramp);
+            playRamps.push(ramp);
+          } else if (ob.type === 'boulder') {
+            const rock = Bodies.circle(ob.x, ob.y, 22, {
+              isStatic: true, friction: 0.8, label: 'boulder',
+              collisionFilter: { category: CAT_TERRAIN }
+            });
+            World.add(playWorld, rock);
+            playBoulders.push(rock);
+          } else if (ob.type === 'boost') {
+            playBoosts.push({ x: ob.x, y: ob.y, angle: rad, w: 90, h: 16 });
+          } else if (ob.type === 'mud') {
+            playMuds.push({ x: ob.x, y: ob.y, w: 180, h: 36 });
+          }
+        });
+
+        // بناء السيارة والحمولة
+        playVehicle = buildVehicleInWorld(playWorld, currentCar, currentTrack.start.x, currentTrack.start.y, true);
+        playTotalCargo = playVehicle.parcels.length;
+        document.getElementById('hudNitroBox').style.display = playVehicle.hasNitro ? 'flex' : 'none';
+
+        playCam.x = currentTrack.start.x + 80;
+        playCam.y = currentTrack.start.y - 30;
+        playCam.zoom = 1.0;
+
+        // مستمع التصادمات (تحطم الزجاج والأصوات)
+        Events.on(playEngine, 'collisionStart', (ev) => {
+          if (playState !== 'playing') return;
+          for (const pair of ev.pairs) {
+            const relV = Vector.magnitude(Vector.sub(pair.bodyA.velocity, pair.bodyB.velocity));
+            const pBody = pair.bodyA.label === 'parcel' ? pair.bodyA : (pair.bodyB.label === 'parcel' ? pair.bodyB : null);
+            const oBody = pBody === pair.bodyA ? pair.bodyB : pair.bodyA;
+            if (pBody && pBody.parcelData && pBody.parcelData.intact) {
+              if (relV > 2.8) sound.playThump(Math.min(1, relV / 10));
+              if (pBody.parcelData.type === 'fragile') {
+                const isHard = oBody.label === 'terrain' || oBody.label === 'boulder' || oBody.label === 'ramp';
+                if (relV > (isHard ? 5.6 : 8.2)) {
+                  pBody.parcelData.intact = false;
+                  sound.playShatter();
+                  spawnPlayParticles(pBody.position.x, pBody.position.y, 16, '#38bdf8', 5, 40, 4, 0.12);
+                  World.remove(playWorld, pBody);
+                }
+              }
+            }
+          }
+        });
+
+        let last = performance.now();
+        function loop(now) {
+          const dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          updatePlay(dt);
+          renderPlay();
+          playRaf = requestAnimationFrame(loop);
+        }
+        playRaf = requestAnimationFrame(loop);
+      }
+
+      function getSurvivingPlayParcels() {
+        if (!playVehicle) return [];
+        const cx = playVehicle.chassis.position.x, cy = playVehicle.chassis.position.y;
+        return playVehicle.parcels.filter(p =>
+          p.parcelData && p.parcelData.intact && p.position.y < 1400 && Math.hypot(p.position.x - cx, p.position.y - cy) < 520
+        );
+      }
+
+      function triggerPlayResult(won, reason = '') {
+        playState = won ? 'won' : 'lost';
+        const surv = getSurvivingPlayParcels().length;
+        const modal = document.getElementById('playResultModal');
+        modal.classList.remove('hidden'); modal.classList.add('flex');
+        if (won) {
+          sound.playVictory();
+          spawnPlayParticles(currentTrack.finish.x, currentTrack.finish.y - 40, 50, '#fbbf24', 7, 80, 5, 0.1);
+          let stars = 1;
+          if (surv === playTotalCargo && playElapsed < 45) stars = 3;
+          else if (surv >= Math.ceil(playTotalCargo * 0.6)) stars = 2;
+          document.getElementById('resStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+          document.getElementById('resTitle').textContent = 'تم التوصيل بنجاح! 🎉';
+          document.getElementById('resTitle').className = 'text-2xl font-black mb-1 text-emerald-400';
+          document.getElementById('resSub').textContent = `أكملت "${currentTrack.name}" بسيارة "${currentCar.name}"`;
+        } else {
+          sound.playFail();
+          document.getElementById('resStars').textContent = '💥';
+          document.getElementById('resTitle').textContent = 'فشلت مهمة التوصيل!';
+          document.getElementById('resTitle').className = 'text-2xl font-black mb-1 text-rose-400';
+          document.getElementById('resSub').textContent = reason;
+        }
+        document.getElementById('resCargo').textContent = `${surv} / ${playTotalCargo}`;
+        const m = Math.floor(playElapsed / 60), s = Math.floor(playElapsed % 60);
+        document.getElementById('resTime').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function updatePlay(dt) {
+        if (!playEngine || !playVehicle) return;
+        const c = playVehicle.chassis;
+
+        if (playState === 'playing') {
+          playElapsed = (performance.now() - playStartTime) / 1000;
+          const maxAng = 0.42 * playVehicle.enginePower;
+          const acc = 0.034 * playVehicle.enginePower;
+
+          // التحقق من وجود السيارة داخل منطقة وحل
+          let inMud = false;
+          playMuds.forEach((m) => {
+            if (Math.abs(c.position.x - m.x) < m.w / 2 && Math.abs(c.position.y - m.y) < 70) inMud = true;
+          });
+          if (inMud) {
+            Body.setVelocity(c, { x: c.velocity.x * 0.94, y: c.velocity.y });
+          }
+
+          // التحقق من لمس لوح التسريع
+          playBoosts.forEach((b) => {
+            if (Math.abs(c.position.x - b.x) < 55 && Math.abs(c.position.y - b.y) < 55) {
+              Body.applyForce(c, c.position, { x: Math.cos(b.angle) * 0.045, y: Math.sin(b.angle) * 0.045 });
+              sound.playBoost();
+              spawnPlayParticles(b.x, b.y, 4, '#38bdf8', 4, 20, 4, 0);
+            }
+          });
+
+          let usingNitro = false;
+          if (playKeys.nitro) {
+            if (playVehicle.hasNitro && playNitroFuel > 0) {
+              usingNitro = true;
+              playNitroFuel = Math.max(0, playNitroFuel - dt * 35);
+              Body.applyForce(c, c.position, { x: Math.cos(c.angle) * 0.025, y: Math.sin(c.angle) * 0.025 });
+              playVehicle.nitroOffsets.forEach((o) => {
+                const cos = Math.cos(c.angle), sin = Math.sin(c.angle);
+                const nx = c.position.x + (o.x * cos - o.y * sin);
+                const ny = c.position.y + (o.x * sin + o.y * cos);
+                spawnPlayParticles(nx, ny, 2, '#f97316', 3, 18, 5, -0.02);
+              });
+            } else {
+              // فرامل يد إذا لم يوجد نيترو
+              playVehicle.wheels.forEach(w => Body.setAngularVelocity(w.body, w.body.angularVelocity * 0.75));
+            }
+          } else if (playVehicle.hasNitro && playNitroFuel < 100) {
+            playNitroFuel = Math.min(100, playNitroFuel + dt * 10);
+          }
+
+          if (playKeys.gas) {
+            playVehicle.wheels.forEach(w => {
+              Body.setAngularVelocity(w.body, Math.min(maxAng, w.body.angularVelocity + acc));
+            });
+          } else if (playKeys.brake) {
+            playVehicle.wheels.forEach(w => {
+              Body.setAngularVelocity(w.body, Math.max(-maxAng * 0.7, w.body.angularVelocity - acc));
+            });
+          }
+
+          if (playKeys.tiltBack) Body.setAngularVelocity(c, c.angularVelocity - 0.012);
+          if (playKeys.tiltFwd) Body.setAngularVelocity(c, c.angularVelocity + 0.012);
+
+          const spd = Math.hypot(c.velocity.x, c.velocity.y);
+          sound.updateEngine(spd / 12, playKeys.gas || playKeys.brake, usingNitro);
+
+          // تحديث واجهة HUD
+          const surv = getSurvivingPlayParcels();
+          document.getElementById('hudCargoCount').textContent = `${surv.length}/${playTotalCargo}`;
+          document.getElementById('hudCargoIcons').textContent = surv.slice(0, 6).map(p =>
+            p.parcelData.type === 'fragile' ? '🍷' : p.parcelData.type === 'barrel' ? '🛢️' : p.parcelData.type === 'rubber' ? '🟣' : '📦'
+          ).join('');
+          document.getElementById('hudSpeed').textContent = `${Math.round(spd * 7.5)} كم/س`;
+          document.getElementById('hudNitroFill').style.width = `${playNitroFuel}%`;
+
+          const totalDist = Math.max(100, currentTrack.finish.x - currentTrack.start.x);
+          const pct = Math.max(0, Math.min(100, Math.round(((c.position.x - currentTrack.start.x) / totalDist) * 100)));
+          document.getElementById('hudProgressFill').style.width = pct + '%';
+          document.getElementById('hudProgressPct').textContent = pct + '%';
+          const m = Math.floor(playElapsed / 60), s = Math.floor(playElapsed % 60);
+          document.getElementById('hudTimer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+
+          // فحص الانقلاب أو السقوط أو ضياع الطرود
+          const ang = Math.abs(Math.atan2(Math.sin(c.angle), Math.cos(c.angle)));
+          if (ang > 2.2) {
+            playUpsideTimer += dt;
+            if (playUpsideTimer > 3.0) triggerPlayResult(false, 'انقلبت السيارة وتعطلت!');
+          } else playUpsideTimer = Math.max(0, playUpsideTimer - dt * 2);
+
+          if (c.position.y > 1300) triggerPlayResult(false, 'سقطت السيارة خارج الطريق!');
+          if (playTotalCargo > 0 && surv.length === 0) triggerPlayResult(false, 'فقدت جميع الطرود على الطريق!');
+
+          // فحص الوصول لخط النهاية
+          if (Math.hypot(c.position.x - currentTrack.finish.x, c.position.y - currentTrack.finish.y) < 110 && (playTotalCargo === 0 || surv.length > 0)) {
+            triggerPlayResult(true);
+          }
+        } else {
+          sound.stopEngine();
+        }
+
+        const stepMs = labParams.slowMo ? (1000 / 180) : (1000 / 60);
+        Engine.update(playEngine, stepMs);
+
+        for (let i = playParticles.length - 1; i >= 0; i--) {
+          const p = playParticles[i];
+          p.x += p.vx; p.y += p.vy; p.vy += p.grav; p.life--;
+          if (p.life <= 0) playParticles.splice(i, 1);
+        }
+
+        const targetX = c.position.x + c.velocity.x * 15 + 70;
+        const targetY = c.position.y - 35;
+        const targetZoom = Math.max(0.75, Math.min(1.02, 1.0 - Math.hypot(c.velocity.x, c.velocity.y) * 0.014));
+        playCam.x += (targetX - playCam.x) * 0.09;
+        playCam.y += (targetY - playCam.y) * 0.08;
+        playCam.zoom += (targetZoom - playCam.zoom) * 0.04;
+      }
+
+      function drawParallaxBG(ctx, w, h, camX, themeKey) {
+        const th = THEMES[themeKey] || THEMES.countryside;
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, th.skyTop); g.addColorStop(1, th.skyBottom);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = th.sun;
+        ctx.beginPath(); ctx.arc(w * 0.82, h * 0.18, 34, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = th.hillFar;
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let x = 0; x <= w + 60; x += 60) {
+          const wx = x + camX * 0.15;
+          ctx.lineTo(x, h * 0.62 - Math.sin(wx * 0.0025) * 70);
+        }
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = th.hillNear;
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let x = 0; x <= w + 50; x += 50) {
+          const wx = x + camX * 0.32;
+          ctx.lineTo(x, h * 0.74 - Math.sin(wx * 0.004) * 50);
+        }
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+      }
+
+      function drawTerrainPolyline(ctx, pts, themeKey) {
+        const th = THEMES[themeKey] || THEMES.countryside;
+        let seg = [];
+        const flush = () => {
+          if (seg.length < 2) return;
+          ctx.fillStyle = th.dirt;
+          ctx.beginPath(); ctx.moveTo(seg[0].x, seg[0].y);
+          for (let i = 1; i < seg.length; i++) ctx.lineTo(seg[i].x, seg[i].y);
+          ctx.lineTo(seg[seg.length - 1].x, 1600); ctx.lineTo(seg[0].x, 1600);
+          ctx.closePath(); ctx.fill();
+
+          ctx.strokeStyle = th.grass; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath(); ctx.moveTo(seg[0].x, seg[0].y + 4);
+          for (let i = 1; i < seg.length; i++) ctx.lineTo(seg[i].x, seg[i].y + 4);
+          ctx.stroke();
+
+          ctx.strokeStyle = th.grassLight; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(seg[0].x, seg[0].y - 1);
+          for (let i = 1; i < seg.length; i++) ctx.lineTo(seg[i].x, seg[i].y - 1);
+          ctx.stroke();
+        };
+
+        for (let i = 0; i < pts.length; i++) {
+          if (i > 0 && Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) > 260) {
+            flush(); seg = [];
+          }
+          seg.push(pts[i]);
+        }
+        flush();
+      }
+
+      function renderPlay() {
+        const w = playCanvas.clientWidth, h = playCanvas.clientHeight;
+        drawParallaxBG(playCtx, w, h, playCam.x, currentTrack.theme);
+
+        playCtx.save();
+        playCtx.translate(w / 2, h / 2);
+        playCtx.scale(playCam.zoom, playCam.zoom);
+        playCtx.translate(-playCam.x, -playCam.y);
+
+        drawTerrainPolyline(playCtx, currentTrack.terrain, currentTrack.theme);
+
+        // رسم مناطق الوحل
+        playMuds.forEach((m) => {
+          playCtx.fillStyle = 'rgba(120, 53, 15, 0.75)';
+          playCtx.beginPath(); playCtx.roundRect(m.x - m.w / 2, m.y - 10, m.w, 26, 10); playCtx.fill();
+        });
+
+        // رسم ألواح التسريع
+        playBoosts.forEach((b) => {
+          playCtx.save(); playCtx.translate(b.x, b.y); playCtx.rotate(b.angle);
+          playCtx.fillStyle = '#0284c7'; playCtx.strokeStyle = '#38bdf8'; playCtx.lineWidth = 2;
+          playCtx.beginPath(); playCtx.roundRect(-45, -8, 90, 16, 4); playCtx.fill(); playCtx.stroke();
+          playCtx.fillStyle = '#fef08a'; playCtx.font = 'bold 12px Cairo'; playCtx.textAlign = 'center';
+          playCtx.fillText('⚡⚡⚡', 0, 4);
+          playCtx.restore();
+        });
+
+        // رسم المنحدرات
+        playRamps.forEach((r) => {
+          playCtx.save(); playCtx.translate(r.position.x, r.position.y); playCtx.rotate(r.angle);
+          playCtx.fillStyle = '#b45309'; playCtx.strokeStyle = '#451a03'; playCtx.lineWidth = 2;
+          playCtx.beginPath(); playCtx.roundRect(-85, -9, 170, 18, 4); playCtx.fill(); playCtx.stroke();
+          playCtx.restore();
+        });
+
+        // رسم الصخور
+        playBoulders.forEach((r) => {
+          playCtx.fillStyle = '#64748b'; playCtx.strokeStyle = '#1e293b'; playCtx.lineWidth = 2;
+          playCtx.beginPath(); playCtx.arc(r.position.x, r.position.y, 22, 0, Math.PI * 2); playCtx.fill(); playCtx.stroke();
+        });
+
+        // رسم الجسور المتأرجحة
+        playBridges.forEach((planks) => {
+          planks.forEach((p) => {
+            playCtx.save(); playCtx.translate(p.position.x, p.position.y); playCtx.rotate(p.angle);
+            playCtx.fillStyle = '#b45309'; playCtx.strokeStyle = '#451a03'; playCtx.lineWidth = 2;
+            playCtx.beginPath(); playCtx.roundRect(-26, -8, 52, 16, 3); playCtx.fill(); playCtx.stroke();
+            playCtx.restore();
+          });
+        });
+
+        // رسم الموازين
+        playSeesaws.forEach((s) => {
+          playCtx.fillStyle = '#475569';
+          playCtx.beginPath(); playCtx.moveTo(s.pivot.x - 20, s.pivot.y + 50); playCtx.lineTo(s.pivot.x + 20, s.pivot.y + 50); playCtx.lineTo(s.pivot.x, s.pivot.y); playCtx.closePath(); playCtx.fill();
+          playCtx.save(); playCtx.translate(s.body.position.x, s.body.position.y); playCtx.rotate(s.body.angle);
+          playCtx.fillStyle = '#eab308'; playCtx.strokeStyle = '#1e293b'; playCtx.lineWidth = 2;
+          playCtx.beginPath(); playCtx.roundRect(-140, -9, 280, 18, 4); playCtx.fill(); playCtx.stroke();
+          playCtx.restore();
+        });
+
+        // رسم خط النهاية
+        const fx = currentTrack.finish.x, fy = currentTrack.finish.y;
+        playCtx.fillStyle = '#f8fafc'; playCtx.fillRect(fx - 5, fy - 120, 10, 120);
+        playCtx.fillStyle = '#22c55e';
+        playCtx.beginPath(); playCtx.roundRect(fx + 5, fy - 118, 68, 32, 6); playCtx.fill();
+        playCtx.fillStyle = '#fff'; playCtx.font = 'bold 13px Cairo'; playCtx.textAlign = 'center';
+        playCtx.fillText('🏁 النهاية', fx + 39, fy - 97);
+
+        // رسم الطرود والسيارة
+        if (playVehicle) {
+          playVehicle.parcels.forEach(p => drawParcelBody(playCtx, p));
+          drawVehicle(playCtx, playVehicle);
+        }
+
+        // الجسيمات
+        playParticles.forEach((p) => {
+          playCtx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          playCtx.fillStyle = p.color;
+          playCtx.beginPath(); playCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2); playCtx.fill();
+        });
+        playCtx.globalAlpha = 1;
+
+        playCtx.restore();
+      }
+
+      // =========================================================================
+      // 5. صانع الطرق الكامل (TRACK BUILDER CONTROLLER)
+      // =========================================================================
+      const trackCanvas = document.getElementById('trackCanvas');
+      const trackCtx = trackCanvas.getContext('2d');
+      let trackTool = 'draw';
+      let trackGridOn = true, trackSnapOn = true;
+      const trackCam = { x: 800, y: 360, zoom: 0.75 };
+      let trackUndoStack = [], trackRedoStack = [];
+      let selectedObstacle = null;
+      let isTrackDragging = false, isPanning = false, lastMouse = { x: 0, y: 0 };
+      let bridgeFirstPt = null;
+
+      function pushTrackHistory() {
+        trackUndoStack.push(JSON.stringify(currentTrack));
+        if (trackUndoStack.length > 35) trackUndoStack.shift();
+        trackRedoStack = [];
+      }
+
+      function screenToTrackWorld(sx, sy) {
+        const w = trackCanvas.clientWidth, h = trackCanvas.clientHeight;
+        let wx = (sx - w / 2) / trackCam.zoom + trackCam.x;
+        let wy = (sy - h / 2) / trackCam.zoom + trackCam.y;
+        if (trackSnapOn) { wx = Math.round(wx / 20) * 20; wy = Math.round(wy / 20) * 20; }
+        return { x: wx, y: wy };
+      }
+
+      function initTrackBuilder() {
+        const rect = trackCanvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        trackCanvas.width = rect.width * dpr;
+        trackCanvas.height = rect.height * dpr;
+        trackCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        document.getElementById('trackNameInput').value = currentTrack.name;
+        renderTrackBuilder();
+      }
+
+      function renderTrackBuilder() {
+        if (activeMode !== 'track') return;
+        const w = trackCanvas.clientWidth, h = trackCanvas.clientHeight;
+        drawParallaxBG(trackCtx, w, h, trackCam.x, currentTrack.theme);
+
+        trackCtx.save();
+        trackCtx.translate(w / 2, h / 2);
+        trackCtx.scale(trackCam.zoom, trackCam.zoom);
+        trackCtx.translate(-trackCam.x, -trackCam.y);
+
+        // الشبكة
+        if (trackGridOn) {
+          const step = 40;
+          const left = trackCam.x - (w / 2) / trackCam.zoom;
+          const right = trackCam.x + (w / 2) / trackCam.zoom;
+          const top = trackCam.y - (h / 2) / trackCam.zoom;
+          const bottom = trackCam.y + (h / 2) / trackCam.zoom;
+          trackCtx.strokeStyle = 'rgba(255,255,255,0.08)';
+          trackCtx.lineWidth = 1 / trackCam.zoom;
+          trackCtx.beginPath();
+          for (let x = Math.floor(left / step) * step; x < right; x += step) { trackCtx.moveTo(x, top); trackCtx.lineTo(x, bottom); }
+          for (let y = Math.floor(top / step) * step; y < bottom; y += step) { trackCtx.moveTo(left, y); trackCtx.lineTo(right, y); }
+          trackCtx.stroke();
+        }
+
+        // التضاريس
+        drawTerrainPolyline(trackCtx, currentTrack.terrain, currentTrack.theme);
+
+        // نقاط التضاريس
+        currentTrack.terrain.forEach((p) => {
+          trackCtx.fillStyle = '#38bdf8';
+          trackCtx.beginPath(); trackCtx.arc(p.x, p.y, 5 / trackCam.zoom, 0, Math.PI * 2); trackCtx.fill();
+        });
+
+        // العقبات
+        currentTrack.obstacles.forEach((ob) => {
+          const isSel = selectedObstacle === ob;
+          trackCtx.save();
+          if (ob.type === 'bridge') {
+            const x2 = ob.x2 || ob.x + 360, y2 = ob.y2 || ob.y;
+            trackCtx.strokeStyle = isSel ? '#38bdf8' : '#b45309';
+            trackCtx.lineWidth = 14;
+            trackCtx.beginPath(); trackCtx.moveTo(ob.x, ob.y); trackCtx.lineTo(x2, y2); trackCtx.stroke();
+          } else {
+            trackCtx.translate(ob.x, ob.y);
+            trackCtx.rotate(((ob.angle || 0) * Math.PI) / 180);
+            if (ob.type === 'seesaw') {
+              trackCtx.fillStyle = '#eab308'; trackCtx.fillRect(-140, -9, 280, 18);
+            } else if (ob.type === 'ramp') {
+              trackCtx.fillStyle = '#b45309'; trackCtx.fillRect(-85, -9, 170, 18);
+            } else if (ob.type === 'boulder') {
+              trackCtx.fillStyle = '#64748b'; trackCtx.beginPath(); trackCtx.arc(0, 0, 22, 0, Math.PI * 2); trackCtx.fill();
+            } else if (ob.type === 'boost') {
+              trackCtx.fillStyle = '#0284c7'; trackCtx.fillRect(-45, -8, 90, 16);
+            } else if (ob.type === 'mud') {
+              trackCtx.fillStyle = 'rgba(120,53,15,0.8)'; trackCtx.fillRect(-90, -12, 180, 24);
+            }
+            if (isSel) {
+              trackCtx.strokeStyle = '#38bdf8'; trackCtx.lineWidth = 3;
+              trackCtx.strokeRect(-55, -30, 110, 60);
+            }
+          }
+          trackCtx.restore();
+        });
+
+        // نقطة بداية الجسر إن وجدت
+        if (bridgeFirstPt) {
+          trackCtx.fillStyle = '#fbbf24';
+          trackCtx.beginPath(); trackCtx.arc(bridgeFirstPt.x, bridgeFirstPt.y, 8, 0, Math.PI * 2); trackCtx.fill();
+        }
+
+        // علامتي البداية والنهاية
+        trackCtx.fillStyle = '#38bdf8';
+        trackCtx.beginPath(); trackCtx.arc(currentTrack.start.x, currentTrack.start.y, 16, 0, Math.PI * 2); trackCtx.fill();
+        trackCtx.fillStyle = '#0f172a'; trackCtx.font = 'bold 14px Cairo'; trackCtx.textAlign = 'center';
+        trackCtx.fillText('🚩', currentTrack.start.x, currentTrack.start.y + 5);
+
+        trackCtx.fillStyle = '#22c55e';
+        trackCtx.beginPath(); trackCtx.arc(currentTrack.finish.x, currentTrack.finish.y, 18, 0, Math.PI * 2); trackCtx.fill();
+        trackCtx.fillText('🏁', currentTrack.finish.x, currentTrack.finish.y + 5);
+
+        trackCtx.restore();
+      }
+
+      trackCanvas.addEventListener('contextmenu', e => e.preventDefault());
+      trackCanvas.addEventListener('pointerdown', (e) => {
+        sound.init();
+        const rect = trackCanvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+        lastMouse = { x: sx, y: sy };
+
+        if (e.button === 2 || e.button === 1 || trackTool === 'pan') {
+          isPanning = true; return;
+        }
+
+        const wp = screenToTrackWorld(sx, sy);
+        if (trackTool === 'draw') {
+          pushTrackHistory();
+          currentTrack.terrain.push(wp);
+          currentTrack.terrain.sort((a, b) => a.x - b.x);
+          isTrackDragging = true;
+        } else if (trackTool === 'bridge') {
+          if (!bridgeFirstPt) {
+            bridgeFirstPt = wp;
+            showToast('انقر على النقطة الثانية لإنهاء الجسر 🌉');
+          } else {
+            pushTrackHistory();
+            currentTrack.obstacles.push({ id: 'o_' + Date.now(), type: 'bridge', x: bridgeFirstPt.x, y: bridgeFirstPt.y, x2: wp.x, y2: wp.y, angle: 0 });
+            bridgeFirstPt = null;
+          }
+        } else if (['seesaw', 'ramp', 'boulder', 'boost', 'mud'].includes(trackTool)) {
+          pushTrackHistory();
+          const ob = { id: 'o_' + Date.now(), type: trackTool, x: wp.x, y: wp.y, angle: trackTool === 'ramp' ? -18 : 0 };
+          currentTrack.obstacles.push(ob);
+          selectedObstacle = ob;
+          updateSelectedUI();
+        } else if (trackTool === 'start') {
+          pushTrackHistory(); currentTrack.start = wp;
+        } else if (trackTool === 'finish') {
+          pushTrackHistory(); currentTrack.finish = wp;
+        } else if (trackTool === 'select') {
+          selectedObstacle = null;
+          for (let i = currentTrack.obstacles.length - 1; i >= 0; i--) {
+            const o = currentTrack.obstacles[i];
+            if (Math.hypot(o.x - wp.x, o.y - wp.y) < 55) { selectedObstacle = o; isTrackDragging = true; break; }
+          }
+          updateSelectedUI();
+        }
+        renderTrackBuilder();
+      });
+
+      trackCanvas.addEventListener('pointermove', (e) => {
+        const rect = trackCanvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+        if (isPanning) {
+          trackCam.x -= (sx - lastMouse.x) / trackCam.zoom;
+          trackCam.y -= (sy - lastMouse.y) / trackCam.zoom;
+          lastMouse = { x: sx, y: sy };
+          renderTrackBuilder();
+          return;
+        }
+        if (isTrackDragging) {
+          const wp = screenToTrackWorld(sx, sy);
+          if (trackTool === 'draw') {
+            const lastPt = currentTrack.terrain[currentTrack.terrain.length - 1];
+            if (!lastPt || Math.hypot(wp.x - lastPt.x, wp.y - lastPt.y) > 45) {
+              currentTrack.terrain.push(wp);
+              currentTrack.terrain.sort((a, b) => a.x - b.x);
+            }
+          } else if (trackTool === 'select' && selectedObstacle) {
+            selectedObstacle.x = wp.x; selectedObstacle.y = wp.y;
+          }
+          renderTrackBuilder();
+        }
+      });
+
+      window.addEventListener('pointerup', () => { isPanning = false; isTrackDragging = false; });
+
+      trackCanvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        trackCam.zoom = Math.max(0.3, Math.min(2.0, trackCam.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+        document.getElementById('trackZoomLabel').textContent = Math.round(trackCam.zoom * 100) + '%';
+        renderTrackBuilder();
+      }, { passive: false });
+
+      function updateSelectedUI() {
+        const box = document.getElementById('trackSelectedBox');
+        if (!selectedObstacle) { box.classList.add('hidden'); return; }
+        box.classList.remove('hidden');
+        document.getElementById('selectedAngleSlider').value = selectedObstacle.angle || 0;
+        document.getElementById('selectedAngleVal').textContent = (selectedObstacle.angle || 0) + '°';
+      }
+
+      // =========================================================================
+      // 6. ورشة تصنيع السيارات + اختبار السقوط الحي (CAR BUILDER)
+      // =========================================================================
+      const carCanvas = document.getElementById('carCanvas');
+      const carCtx = carCanvas.getContext('2d');
+      let carTool = 'frame';
+      let isWorkshopTesting = false;
+      let wtEngine = null, wtWorld = null, wtRaf = null, wtVehicle = null;
+      const wtKeys = { gas: false, brake: false };
+
+      function updateCarStatsUI() {
+        document.getElementById('carStatBlocks').textContent = currentCar.blocks.length;
+        document.getElementById('carStatWheels').textContent = currentCar.wheels.length;
+        let weight = 0;
+        currentCar.blocks.forEach(b => weight += b.type === 'steel' ? 25 : 12);
+        weight += currentCar.wheels.length * 15;
+        document.getElementById('carStatWeight').textContent = weight + ' كغ';
+        document.getElementById('carNameInput').value = currentCar.name;
+        document.getElementById('qtyCardboard').textContent = currentCar.cargo.cardboard || 0;
+        document.getElementById('qtyFragile').textContent = currentCar.cargo.fragile || 0;
+        document.getElementById('qtyBarrel').textContent = currentCar.cargo.barrel || 0;
+        document.getElementById('qtyRubber').textContent = currentCar.cargo.rubber || 0;
+      }
+
+      function initCarBuilder() {
+        stopWorkshopTest();
+        const rect = carCanvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        carCanvas.width = rect.width * dpr;
+        carCanvas.height = rect.height * dpr;
+        carCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        updateCarStatsUI();
+        renderCarBlueprint();
+      }
+
+      function renderCarBlueprint() {
+        if (activeMode !== 'car' || isWorkshopTesting) return;
+        const w = carCanvas.clientWidth, h = carCanvas.clientHeight;
+        carCtx.fillStyle = '#0b1120';
+        carCtx.fillRect(0, 0, w, h);
+
+        const cx = w / 2, cy = h / 2;
+        const cell = 36;
+
+        // شبكة المخطط الهندسي (Blueprint Grid)
+        carCtx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+        carCtx.lineWidth = 1;
+        carCtx.beginPath();
+        for (let x = cx % cell; x < w; x += cell) { carCtx.moveTo(x, 0); carCtx.lineTo(x, h); }
+        for (let y = cy % cell; y < h; y += cell) { carCtx.moveTo(0, y); carCtx.lineTo(w, y); }
+        carCtx.stroke();
+
+        // المحاور المركزية
+        carCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        carCtx.beginPath(); carCtx.moveTo(cx, 0); carCtx.lineTo(cx, h); carCtx.moveTo(0, cy); carCtx.lineTo(w, cy); carCtx.stroke();
+
+        // رسم القطع
+        currentCar.blocks.forEach((b) => {
+          const x = cx + b.gx * cell, y = cy + b.gy * cell;
+          carCtx.save();
+          carCtx.translate(x, y);
+          const half = cell / 2 - 2;
+          if (b.type === 'frame') { carCtx.fillStyle = currentCar.color; }
+          else if (b.type === 'steel') { carCtx.fillStyle = '#64748b'; }
+          else if (b.type === 'wall') { carCtx.fillStyle = '#b45309'; }
+          else if (b.type === 'cabin') { carCtx.fillStyle = currentCar.color; }
+          else if (b.type === 'bumper') { carCtx.fillStyle = '#334155'; }
+          else if (b.type === 'nitro') { carCtx.fillStyle = '#dc2626'; }
+          carCtx.strokeStyle = '#f8fafc'; carCtx.lineWidth = 1.5;
+          carCtx.beginPath(); carCtx.roundRect(-half, -half, half * 2, half * 2, 5); carCtx.fill(); carCtx.stroke();
+          if (b.type === 'cabin') { carCtx.font = '16px sans-serif'; carCtx.textAlign = 'center'; carCtx.textBaseline = 'middle'; carCtx.fillText('👨‍✈️', 0, 1); }
+          if (b.type === 'nitro') { carCtx.font = '16px sans-serif'; carCtx.textAlign = 'center'; carCtx.textBaseline = 'middle'; carCtx.fillText('🔥', 0, 1); }
+          carCtx.restore();
+        });
+
+        // رسم العجلات
+        currentCar.wheels.forEach((wh) => {
+          const x = cx + wh.gx * cell, y = cy + wh.gy * cell + (currentCar.suspensionLength * 0.9);
+          carCtx.strokeStyle = '#94a3b8'; carCtx.lineWidth = 3;
+          carCtx.beginPath(); carCtx.moveTo(cx + wh.gx * cell, cy + wh.gy * cell); carCtx.lineTo(x, y); carCtx.stroke();
+          carCtx.fillStyle = '#1e293b'; carCtx.strokeStyle = '#38bdf8'; carCtx.lineWidth = 2.5;
+          carCtx.beginPath(); carCtx.arc(x, y, currentCar.wheelRadius * 1.15, 0, Math.PI * 2); carCtx.fill(); carCtx.stroke();
+          carCtx.fillStyle = '#cbd5e1';
+          carCtx.beginPath(); carCtx.arc(x, y, currentCar.wheelRadius * 0.5, 0, Math.PI * 2); carCtx.fill();
+        });
+      }
+
+      carCanvas.addEventListener('pointerdown', (e) => {
+        if (isWorkshopTesting) return;
+        sound.init(); sound.playClick();
+        const rect = carCanvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+        const cx = carCanvas.clientWidth / 2, cy = carCanvas.clientHeight / 2;
+        const cell = 36;
+        const gx = Math.round((sx - cx) / cell);
+        const gy = Math.round((sy - cy) / cell);
+
+        if (carTool === 'eraser') {
+          currentCar.blocks = currentCar.blocks.filter(b => !(b.gx === gx && b.gy === gy));
+          currentCar.wheels = currentCar.wheels.filter(w => !(w.gx === gx && w.gy === gy));
+        } else if (carTool === 'wheel') {
+          const exists = currentCar.wheels.findIndex(w => w.gx === gx && w.gy === gy);
+          if (exists >= 0) currentCar.wheels.splice(exists, 1);
+          else currentCar.wheels.push({ gx, gy });
+        } else {
+          const idx = currentCar.blocks.findIndex(b => b.gx === gx && b.gy === gy);
+          if (idx >= 0) currentCar.blocks[idx].type = carTool;
+          else currentCar.blocks.push({ gx, gy, type: carTool });
+        }
+        updateCarStatsUI();
+        renderCarBlueprint();
+      });
+
+      function startWorkshopTest() {
+        isWorkshopTesting = true;
+        document.getElementById('btnWorkshopTest').textContent = '✏️ العودة للتصميم';
+        document.getElementById('workshopTestControls').classList.remove('hidden');
+
+        if (wtEngine) { World.clear(wtEngine.world, false); Engine.clear(wtEngine); }
+        wtEngine = Engine.create();
+        wtWorld = wtEngine.world;
+        wtEngine.gravity.y = labParams.gravity;
+
+        const w = carCanvas.clientWidth, h = carCanvas.clientHeight;
+        // أرضية اختبار بمطبات صغيرة داخل الورشة
+        const floor = Bodies.rectangle(w / 2, h - 40, w * 2, 40, { isStatic: true, friction: 0.9, collisionFilter: { category: CAT_TERRAIN } });
+        const bump1 = Bodies.circle(w / 2 - 140, h - 55, 22, { isStatic: true, collisionFilter: { category: CAT_TERRAIN } });
+        const bump2 = Bodies.circle(w / 2 + 140, h - 55, 22, { isStatic: true, collisionFilter: { category: CAT_TERRAIN } });
+        const wallL = Bodies.rectangle(10, h / 2, 20, h, { isStatic: true, collisionFilter: { category: CAT_TERRAIN } });
+        const wallR = Bodies.rectangle(w - 10, h / 2, 20, h, { isStatic: true, collisionFilter: { category: CAT_TERRAIN } });
+        World.add(wtWorld, [floor, bump1, bump2, wallL, wallR]);
+
+        wtVehicle = buildVehicleInWorld(wtWorld, currentCar, w / 2, h / 2 - 60, true);
+
+        function wtLoop() {
+          if (!isWorkshopTesting) return;
+          if (wtKeys.gas) wtVehicle.wheels.forEach(wh => Body.setAngularVelocity(wh.body, 0.35 * currentCar.enginePower));
+          if (wtKeys.brake) wtVehicle.wheels.forEach(wh => Body.setAngularVelocity(wh.body, -0.35 * currentCar.enginePower));
+          Engine.update(wtEngine, 1000 / 60);
+
+          carCtx.fillStyle = '#0f172a'; carCtx.fillRect(0, 0, w, h);
+          carCtx.fillStyle = '#334155'; carCtx.fillRect(0, h - 60, w, 60);
+          carCtx.fillStyle = '#475569';
+          carCtx.beginPath(); carCtx.arc(w / 2 - 140, h - 55, 22, 0, Math.PI * 2); carCtx.arc(w / 2 + 140, h - 55, 22, 0, Math.PI * 2); carCtx.fill();
+
+          wtVehicle.parcels.forEach(p => drawParcelBody(carCtx, p));
+          drawVehicle(carCtx, wtVehicle);
+          wtRaf = requestAnimationFrame(wtLoop);
+        }
+        wtRaf = requestAnimationFrame(wtLoop);
+      }
+
+      function stopWorkshopTest() {
+        isWorkshopTesting = false;
+        if (wtRaf) { cancelAnimationFrame(wtRaf); wtRaf = null; }
+        if (wtEngine) { World.clear(wtEngine.world, false); Engine.clear(wtEngine); wtEngine = null; }
+        document.getElementById('btnWorkshopTest').textContent = '🧪 اختبار السقوط والتوازن';
+        document.getElementById('workshopTestControls').classList.add('hidden');
+      }
+
+      // =========================================================================
+      // 7. التنقل بين الأوضاع والتخزين المحلي (localStorage)
+      // =========================================================================
+      function switchMode(mode) {
+        activeMode = mode;
+        stopPlayMode();
+        stopWorkshopTest();
+
+        document.getElementById('viewPlay').classList.toggle('hidden', mode !== 'play');
+        document.getElementById('viewTrack').classList.toggle('hidden', mode !== 'track');
+        document.getElementById('viewCar').classList.toggle('hidden', mode !== 'car');
+
+        document.getElementById('tabPlay').classList.toggle('active', mode === 'play');
+        document.getElementById('tabTrack').classList.toggle('active', mode === 'track');
+        document.getElementById('tabCar').classList.toggle('active', mode === 'car');
+
+        if (mode === 'play') startPlayMode();
+        else if (mode === 'track') initTrackBuilder();
+        else if (mode === 'car') initCarBuilder();
+      }
+
+      document.getElementById('tabPlay').addEventListener('click', () => switchMode('play'));
+      document.getElementById('tabTrack').addEventListener('click', () => switchMode('track'));
+      document.getElementById('tabCar').addEventListener('click', () => switchMode('car'));
+
+      // ربط أزرار التحكم بالكيبورد
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        sound.init();
+        if (activeMode === 'play') {
+          if (e.code === 'ArrowRight' || e.code === 'KeyD') playKeys.gas = true;
+          if (e.code === 'ArrowLeft' || e.code === 'KeyA') playKeys.brake = true;
+          if (e.code === 'ArrowUp' || e.code === 'KeyW') playKeys.tiltBack = true;
+          if (e.code === 'ArrowDown' || e.code === 'KeyS') playKeys.tiltFwd = true;
+          if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') { playKeys.nitro = true; e.preventDefault(); }
+          if (e.code === 'KeyR') startPlayMode();
+        } else if (activeMode === 'car' && isWorkshopTesting) {
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') wtKeys.gas = true;
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') wtKeys.brake = true;
+        } else if (activeMode === 'track' && selectedObstacle) {
+          if (e.code === 'KeyQ') { selectedObstacle.angle = (selectedObstacle.angle || 0) - 5; updateSelectedUI(); renderTrackBuilder(); }
+          if (e.code === 'KeyE') { selectedObstacle.angle = (selectedObstacle.angle || 0) + 5; updateSelectedUI(); renderTrackBuilder(); }
+          if (e.code === 'Delete' || e.code === 'Backspace') {
+            pushTrackHistory();
+            currentTrack.obstacles = currentTrack.obstacles.filter(o => o !== selectedObstacle);
+            selectedObstacle = null; updateSelectedUI(); renderTrackBuilder();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') { playKeys.gas = false; wtKeys.gas = false; }
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') { playKeys.brake = false; wtKeys.brake = false; }
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') playKeys.tiltBack = false;
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') playKeys.tiltFwd = false;
+        if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') playKeys.nitro = false;
+      });
+
+      // ربط أزرار اللمس
+      function bindHold(id, obj, prop) {
+        const el = document.getElementById(id);
+        const on = (e) => { e.preventDefault(); sound.init(); obj[prop] = true; el.classList.add('pressed'); };
+        const off = (e) => { e.preventDefault(); obj[prop] = false; el.classList.remove('pressed'); };
+        el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off);
+        el.addEventListener('pointerleave', off); el.addEventListener('pointercancel', off);
+      }
+      bindHold('ctrlGas', playKeys, 'gas'); bindHold('ctrlBrake', playKeys, 'brake');
+      bindHold('ctrlNitro', playKeys, 'nitro'); bindHold('ctrlTiltBack', playKeys, 'tiltBack');
+      bindHold('ctrlTiltFwd', playKeys, 'tiltFwd');
+      bindHold('wtGas', wtKeys, 'gas'); bindHold('wtBrake', wtKeys, 'brake');
+
+      // أزرار Play Mode
+      document.getElementById('btnPlayRestart').addEventListener('click', () => startPlayMode());
+      document.getElementById('btnResReplay').addEventListener('click', () => startPlayMode());
+      document.getElementById('btnResEditCar').addEventListener('click', () => switchMode('car'));
+      document.getElementById('btnResEditTrack').addEventListener('click', () => switchMode('track'));
+      document.getElementById('btnMute').addEventListener('click', (e) => {
+        sound.init(); sound.muted = !sound.muted;
+        e.target.textContent = sound.muted ? '🔇' : '🔊';
+      });
+
+      // أزرار Track Builder
+      const toolHints = {
+        draw: '✏️ انقر أو اسحب على الشاشة لرسم تلال ومنحدرات الطريق',
+        select: '🖱️ انقر على أي عقبة لتحريكها أو تدويرها (Q/E) أو حذفها',
+        bridge: '🌉 انقر على نقطتين لمدّ جسر متأرجح بينهما',
+        seesaw: '⚖️ انقر لوضع ميزان فيزيائي قابل للتأرجح',
+        ramp: '📐 انقر لوضع منحدر قفز',
+        boulder: '🪨 انقر لوضع صخرة عائق',
+        boost: '⚡ انقر لوضع لوح تسريع',
+        mud: '🟤 انقر لوضع منطقة وحل تبطئ الإطارات',
+        start: '🚩 انقر لتحديد نقطة بداية السيارة',
+        finish: '🏁 انقر لتحديد موقع خط النهاية',
+        pan: '✋ اسحب لتحريك الكاميرا بحرية'
+      };
+      document.querySelectorAll('#trackToolsGrid .tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#trackToolsGrid .tool-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          trackTool = btn.dataset.tool;
+          bridgeFirstPt = null;
+          document.getElementById('trackToolHint').textContent = toolHints[trackTool] || '';
+        });
+      });
+
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentTrack.theme = btn.dataset.theme;
+          renderTrackBuilder();
+        });
+      });
+
+      document.getElementById('selectedAngleSlider').addEventListener('input', (e) => {
+        if (!selectedObstacle) return;
+        selectedObstacle.angle = Number(e.target.value);
+        document.getElementById('selectedAngleVal').textContent = selectedObstacle.angle + '°';
+        renderTrackBuilder();
+      });
+      document.getElementById('btnDeleteSelected').addEventListener('click', () => {
+        if (!selectedObstacle) return;
+        pushTrackHistory();
+        currentTrack.obstacles = currentTrack.obstacles.filter(o => o !== selectedObstacle);
+        selectedObstacle = null; updateSelectedUI(); renderTrackBuilder();
+      });
+
+      document.getElementById('btnTrackUndo').addEventListener('click', () => {
+        if (trackUndoStack.length === 0) return;
+        trackRedoStack.push(JSON.stringify(currentTrack));
+        currentTrack = JSON.parse(trackUndoStack.pop());
+        renderTrackBuilder();
+      });
+      document.getElementById('btnTrackRedo').addEventListener('click', () => {
+        if (trackRedoStack.length === 0) return;
+        trackUndoStack.push(JSON.stringify(currentTrack));
+        currentTrack = JSON.parse(trackRedoStack.pop());
+        renderTrackBuilder();
+      });
+      document.getElementById('btnTrackGrid').addEventListener('click', () => { trackGridOn = !trackGridOn; renderTrackBuilder(); });
+      document.getElementById('btnTrackSnap').addEventListener('click', () => { trackSnapOn = !trackSnapOn; showToast(trackSnapOn ? 'تم تفعيل المحاذاة للشبكة' : 'تم إيقاف المحاذاة'); });
+      document.getElementById('btnZoomIn').addEventListener('click', () => { trackCam.zoom = Math.min(2, trackCam.zoom * 1.15); document.getElementById('trackZoomLabel').textContent = Math.round(trackCam.zoom * 100) + '%'; renderTrackBuilder(); });
+      document.getElementById('btnZoomOut').addEventListener('click', () => { trackCam.zoom = Math.max(0.3, trackCam.zoom * 0.85); document.getElementById('trackZoomLabel').textContent = Math.round(trackCam.zoom * 100) + '%'; renderTrackBuilder(); });
+      document.getElementById('btnResetCam').addEventListener('click', () => { trackCam.x = 800; trackCam.y = 360; trackCam.zoom = 0.75; document.getElementById('trackZoomLabel').textContent = '75%'; renderTrackBuilder(); });
+      document.getElementById('btnClearTrack').addEventListener('click', () => {
+        pushTrackHistory();
+        currentTrack.terrain = [{ x: -120, y: 420 }, { x: 400, y: 420 }];
+        currentTrack.obstacles = [];
+        currentTrack.start = { x: 120, y: 350 };
+        currentTrack.finish = { x: 1600, y: 420 };
+        renderTrackBuilder();
+        showToast('تم تفريغ الطريق للبدء من جديد');
+      });
+      document.getElementById('btnTestTrackNow').addEventListener('click', () => switchMode('play'));
+
+      // أزرار Car Builder
+      document.querySelectorAll('.car-subtab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.car-subtab').forEach(b => {
+            b.className = 'car-subtab py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold hover:text-white';
+          });
+          btn.className = 'car-subtab active py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-black';
+          const t = btn.dataset.cartab;
+          document.getElementById('carTabParts').classList.toggle('hidden', t !== 'parts');
+          document.getElementById('carTabTuning').classList.toggle('hidden', t !== 'tuning');
+          document.getElementById('carTabCargo').classList.toggle('hidden', t !== 'cargo');
+        });
+      });
+
+      document.querySelectorAll('#carPartsGrid .tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#carPartsGrid .tool-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          carTool = btn.dataset.part;
+        });
+      });
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentCar = JSON.parse(JSON.stringify(CAR_PRESETS[btn.dataset.preset]));
+          updateCarStatsUI();
+          renderCarBlueprint();
+          showToast(`تم تحميل قالب "${currentCar.name}"`);
+        });
+      });
+
+      document.querySelectorAll('#carColorSwatches button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentCar.color = btn.dataset.color;
+          renderCarBlueprint();
+        });
+      });
+
+      function bindSlider(id, prop, valId) {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          currentCar[prop] = parseFloat(el.value);
+          document.getElementById(valId).textContent = el.value;
+          renderCarBlueprint();
+        });
+      }
+      bindSlider('tuneWheel', 'wheelRadius', 'tuneWheelVal');
+      bindSlider('tuneEngine', 'enginePower', 'tuneEngineVal');
+      bindSlider('tuneSuspStiff', 'suspensionStiffness', 'tuneSuspStiffVal');
+      bindSlider('tuneSuspLen', 'suspensionLength', 'tuneSuspLenVal');
+      bindSlider('tuneFriction', 'tireFriction', 'tuneFrictionVal');
+
+      document.querySelectorAll('.cargo-qty-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.cargo, delta = Number(btn.dataset.delta);
+          currentCar.cargo[type] = Math.max(0, Math.min(8, (currentCar.cargo[type] || 0) + delta));
+          updateCarStatsUI();
+        });
+      });
+
+      document.getElementById('btnWorkshopTest').addEventListener('click', () => {
+        if (isWorkshopTesting) { stopWorkshopTest(); renderCarBlueprint(); }
+        else startWorkshopTest();
+      });
+      document.getElementById('wtDropAgain').addEventListener('click', () => startWorkshopTest());
+      document.getElementById('btnClearCar').addEventListener('click', () => {
+        currentCar.blocks = [{ gx: 0, gy: 0, type: 'frame' }];
+        currentCar.wheels = [{ gx: 0, gy: 0 }];
+        updateCarStatsUI(); renderCarBlueprint();
+      });
+      document.getElementById('btnDriveNow').addEventListener('click', () => switchMode('play'));
+
+      // مختبر الفيزياء
+      const labDrawer = document.getElementById('physicsLabDrawer');
+      document.getElementById('btnToggleLab').addEventListener('click', () => labDrawer.classList.toggle('hidden'));
+      document.getElementById('btnCloseLab').addEventListener('click', () => labDrawer.classList.add('hidden'));
+      document.getElementById('labGrav').addEventListener('input', (e) => {
+        labParams.gravity = parseFloat(e.target.value);
+        document.getElementById('labGravVal').textContent = labParams.gravity.toFixed(2);
+        if (playEngine) playEngine.gravity.y = labParams.gravity;
+      });
+      document.getElementById('labSusp').addEventListener('input', (e) => {
+        labParams.suspension = parseFloat(e.target.value);
+        document.getElementById('labSuspVal').textContent = labParams.suspension.toFixed(2);
+        if (playVehicle) playVehicle.springs.forEach((s, i) => { if (i % 2 === 0) s.stiffness = labParams.suspension; });
+      });
+      document.getElementById('labBounce').addEventListener('input', (e) => {
+        labParams.bounce = parseFloat(e.target.value);
+        document.getElementById('labBounceVal').textContent = labParams.bounce.toFixed(2);
+        if (playVehicle) playVehicle.parcels.forEach(p => { p.restitution = labParams.bounce; });
+      });
+      document.getElementById('labSlowMo').addEventListener('change', (e) => { labParams.slowMo = e.target.checked; });
+      document.getElementById('btnLabDropCargo').addEventListener('click', () => {
+        if (activeMode !== 'play' || !playVehicle || playState !== 'playing') return;
+        const types = ['cardboard', 'fragile', 'barrel', 'rubber'];
+        const t = types[Math.floor(Math.random() * types.length)];
+        const p = spawnSingleParcel(playWorld, t, playVehicle.chassis.position.x - 20, playVehicle.chassis.position.y - 95);
+        playVehicle.parcels.push(p); playTotalCargo++;
+      });
+      document.getElementById('btnLabReset').addEventListener('click', () => {
+        labParams.gravity = 1.0; labParams.suspension = 0.22; labParams.bounce = 0.15; labParams.slowMo = false;
+        document.getElementById('labGrav').value = 1.0; document.getElementById('labGravVal').textContent = '1.00';
+        document.getElementById('labSusp').value = 0.22; document.getElementById('labSuspVal').textContent = '0.22';
+        document.getElementById('labBounce').value = 0.15; document.getElementById('labBounceVal').textContent = '0.15';
+        document.getElementById('labSlowMo').checked = false;
+        if (playEngine) playEngine.gravity.y = 1.0;
+      });
+
+      // الحفظ والتحميل من localStorage (الطرق والمرآب)
+      function getSaved(key) { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } }
+      function setSaved(key, arr) { try { localStorage.setItem(key, JSON.stringify(arr)); } catch {} }
+
+      document.getElementById('btnSaveTrack').addEventListener('click', () => {
+        currentTrack.name = document.getElementById('trackNameInput').value.trim() || 'طريق مخصص';
+        const list = getSaved('eds_tracks').filter(t => t.name !== currentTrack.name);
+        list.unshift(JSON.parse(JSON.stringify(currentTrack)));
+        setSaved('eds_tracks', list);
+        showToast(`تم حفظ الطريق "${currentTrack.name}" ✅`);
+      });
+
+      document.getElementById('btnSaveCar').addEventListener('click', () => {
+        currentCar.name = document.getElementById('carNameInput').value.trim() || 'سيارة مخصصة';
+        const list = getSaved('eds_cars').filter(c => c.name !== currentCar.name);
+        list.unshift(JSON.parse(JSON.stringify(currentCar)));
+        setSaved('eds_cars', list);
+        showToast(`تم حفظ السيارة "${currentCar.name}" في المرآب ✅`);
+      });
+
+      function openTracksModal() {
+        const m = document.getElementById('modalTracksLib');
+        m.classList.remove('hidden'); m.classList.add('flex');
+        const bi = document.getElementById('builtInTracksList');
+        bi.innerHTML = '';
+        BUILTIN_TRACKS.forEach((tr) => {
+          const btn = document.createElement('button');
+          btn.className = 'p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-right transition';
+          btn.innerHTML = `<div class="font-bold text-xs text-white">${tr.name}</div><div class="text-[10px] text-cyan-400 mt-1">${THEMES[tr.theme].name}</div>`;
+          btn.onclick = () => {
+            currentTrack = JSON.parse(JSON.stringify(tr));
+            m.classList.add('hidden'); m.classList.remove('flex');
+            switchMode(activeMode);
+            showToast(`تم تحميل "${tr.name}"`);
+          };
+          bi.appendChild(btn);
+        });
+
+        const sv = document.getElementById('savedTracksList');
+        const saved = getSaved('eds_tracks');
+        sv.innerHTML = saved.length ? '' : '<div class="text-xs text-slate-500 col-span-2">لا توجد طرق محفوظة بعد. اصنع طريقاً واضغط حفظ!</div>';
+        saved.forEach((tr) => {
+          const card = document.createElement('div');
+          card.className = 'p-2.5 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-between gap-2';
+          card.innerHTML = `<span class="text-xs font-bold truncate">${tr.name}</span><button class="px-2.5 py-1 rounded-lg bg-cyan-600 text-xs font-bold">تحميل</button>`;
+          card.querySelector('button').onclick = () => {
+            currentTrack = JSON.parse(JSON.stringify(tr));
+            m.classList.add('hidden'); m.classList.remove('flex');
+            switchMode(activeMode);
+            showToast(`تم تحميل "${tr.name}"`);
+          };
+          sv.appendChild(card);
+        });
+      }
+
+      function openGarageModal() {
+        const m = document.getElementById('modalGarage');
+        m.classList.remove('hidden'); m.classList.add('flex');
+        const listEl = document.getElementById('savedCarsList');
+        const saved = getSaved('eds_cars');
+        listEl.innerHTML = saved.length ? '' : '<div class="text-xs text-slate-500 col-span-2">المرآب فارغ حالياً. صمّم سيارتك في الورشة واضغط حفظ!</div>';
+        saved.forEach((car) => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-between';
+          card.innerHTML = `<div><div class="text-xs font-black text-white">${car.name}</div><div class="text-[10px] text-amber-400">🧱 ${car.blocks.length} قطعة | 🛞 ${car.wheels.length} عجلات</div></div><button class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">اختيار</button>`;
+          card.querySelector('button').onclick = () => {
+            currentCar = JSON.parse(JSON.stringify(car));
+            m.classList.add('hidden'); m.classList.remove('flex');
+            switchMode(activeMode);
+            showToast(`تم اختيار "${car.name}"`);
+          };
+          listEl.appendChild(card);
+        });
+      }
+
+      document.getElementById('btnOpenTracksLib').addEventListener('click', openTracksModal);
+      document.getElementById('btnOpenGarage').addEventListener('click', openGarageModal);
+      document.querySelectorAll('.close-modal').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('modalTracksLib').classList.add('hidden');
+          document.getElementById('modalTracksLib').classList.remove('flex');
+          document.getElementById('modalGarage').classList.add('hidden');
+          document.getElementById('modalGarage').classList.remove('flex');
+        });
+      });
+
+      // تصدير واستيراد JSON
+      document.getElementById('btnExportJSON').addEventListener('click', () => {
+        const area = document.getElementById('jsonExchangeArea');
+        area.value = JSON.stringify({ track: currentTrack, car: currentCar });
+        area.select();
+        document.execCommand('copy');
+        showToast('تم نسخ كود المشروع (JSON) إلى الحافظة 📋');
+      });
+      document.getElementById('btnImportJSON').addEventListener('click', () => {
+        try {
+          const data = JSON.parse(document.getElementById('jsonExchangeArea').value);
+          if (data.track) currentTrack = data.track;
+          if (data.car) currentCar = data.car;
+          document.getElementById('modalTracksLib').classList.add('hidden');
+          switchMode(activeMode);
+          showToast('تم استيراد الطريق والسيارة بنجاح! ✅');
+        } catch {
+          showToast('⚠️ كود JSON غير صالح!');
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (activeMode === 'play') startPlayMode();
+        else if (activeMode === 'track') initTrackBuilder();
+        else if (activeMode === 'car') initCarBuilder();
+      });
+
+      // البدء التلقائي بوضع اللعب
+      window.onload = () => switchMode('play');
+    })();
+  </script>
+</body>
+</html>
